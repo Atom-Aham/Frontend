@@ -11,6 +11,9 @@
   "license": "ISC",
   "type": "module",
   "private": true,
+  "devDependencies": {
+    "next": "16.5.1"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"

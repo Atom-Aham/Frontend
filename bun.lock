@@ -4,6 +4,9 @@
   "workspaces": {
     "": {
       "name": "ATOM",
+      "devDependencies": {
+        "next": "16.5.1",
+      },
     },
     "apps/web": {
       "name": "web",
