@@ -201,12 +201,6 @@ type Renderer = {
  * page is kept here. The next page shows it again at once, without a hiccup.
  */
 let spare: Renderer | null = null;
-let isHeld = false;
-
-/** Freezes the disk, so a short, fast animation gets all the power. */
-export function holdBlackHole(value: boolean) {
-  isHeld = value;
-}
 
 /** Puts the moving black hole in `container`. Returns how to take it out again,
  * or null if this device can't draw it. */
@@ -321,7 +315,7 @@ function createRenderer(): Renderer | null {
   function loop(now: number) {
     frame = requestAnimationFrame(loop);
     if (!isReady) prepare();
-    else if (!isHeld && now - lastDrawn >= FRAME_MS - 2) draw(now);
+    else if (now - lastDrawn >= FRAME_MS - 2) draw(now);
   }
 
   // Only work while it can be seen.

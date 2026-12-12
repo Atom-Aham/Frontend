@@ -6,7 +6,6 @@ import { DemoControls } from "@/components/atom/demo-controls";
 import { DetailsPanel } from "@/components/atom/details-panel";
 import { mockEventSource } from "@/lib/events/mock-event-source";
 import { useConversationEvents } from "@/lib/events/use-conversation-events";
-import { land } from "@/lib/fly-through";
 import { flare, prefersLessMotion, setWorking } from "@/lib/space";
 import { NEW_CONVERSATION_ID, type ConversationDetail } from "@/mocks";
 import { storyScripts } from "@/mocks/stories";
@@ -48,9 +47,6 @@ function LiveConversation({
   const questions = state.tasks
     .filter((task) => task.status === "needs_input")
     .map((task) => ({ id: task.id, title: task.title, text: state.notes[task.id] ?? "" }));
-
-  // Coming from the sign-in page, the flight ends once this page is here.
-  useEffect(land, []);
 
   // While tasks run, the black hole is busier.
   const isWorking = state.tasks.some((task) => task.status === "running");
