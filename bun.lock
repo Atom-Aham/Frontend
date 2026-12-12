@@ -9,6 +9,7 @@
       "name": "web",
       "version": "0.1.0",
       "dependencies": {
+        "@atom/contracts": "workspace:*",
         "@base-ui/react": "^1.9.0",
         "@supabase/ssr": "^0.12.7",
         "@supabase/supabase-js": "^2.120.0",
@@ -33,9 +34,15 @@
         "typescript": "^5",
       },
     },
+    "packages/contracts": {
+      "name": "@atom/contracts",
+      "version": "0.0.0",
+    },
   },
   "packages": {
     "@alloc/quick-lru": ["@alloc/quick-lru@5.3.0", "", {}, "sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA=="],
+
+    "@atom/contracts": ["@atom/contracts@workspace:packages/contracts"],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.17", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.17", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA=="],
 
