@@ -14,7 +14,7 @@ import { conversation } from "@/mocks/workshop";
 import type { EventSourceAdapter, Unsubscribe } from "./types";
 
 /** One conversation's story: what has happened, and what comes next. */
-type Story = { past: Event[]; queue: Step[]; isOnline: boolean };
+type Story = { past: Event[]; queue: Step[]; isOnline: boolean; lunchAnswered: boolean };
 
 class MockEventSource implements EventSourceAdapter {
   isPaused = false;
@@ -65,7 +65,8 @@ class MockEventSource implements EventSourceAdapter {
       story.isOnline = true;
       story.queue = goOnlineScript(story.past);
     } else if (isWaitingForLunchAnswer(story)) {
-      story.queue = [...lunchAnswerScript, ...story.queue];
+      story.lunchAnswered = true;
+      story.queue = [...lunchAnswerScript(story.past), ...story.queue];
     } else {
       return;
     }
@@ -76,7 +77,7 @@ class MockEventSource implements EventSourceAdapter {
     let story = this.stories.get(this.conversationId);
     if (!story) {
       const queue = this.conversationId === conversation.id ? [...openingScript] : [];
-      story = { past: [], queue, isOnline: false };
+      story = { past: [], queue, isOnline: false, lunchAnswered: false };
       this.stories.set(this.conversationId, story);
     }
     return story;
@@ -108,8 +109,7 @@ function isWaitingForLunchAnswer(story: Story): boolean {
   const lastLunchEvent = story.past.findLast(
     (event) => "task_id" in event.payload && event.payload.task_id === "task-lunch",
   );
-  const answerQueued = story.queue.some((step) => lunchAnswerScript.includes(step));
-  return lastLunchEvent?.type === "task.needs_input" && !answerQueued && !story.isOnline;
+  return lastLunchEvent?.type === "task.needs_input" && !story.lunchAnswered && !story.isOnline;
 }
 
 export const mockEventSource = new MockEventSource();

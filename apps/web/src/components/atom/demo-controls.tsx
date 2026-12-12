@@ -18,10 +18,10 @@ export function DemoControls({ onRestart }: { onRestart: () => void }) {
   return (
     <section
       aria-label="Demo controls"
-      className="mb-4 space-y-2 rounded-lg border border-dashed p-3 text-xs text-muted-foreground"
+      className="mt-4 space-y-1.5 border-t pt-3 text-xs edge-fade-x text-muted-foreground"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-auto font-medium text-foreground">Demo</span>
+        <span className="mr-auto font-medium">Demo</span>
         <Button variant="outline" size="sm" className="h-11 lg:h-7" onClick={togglePaused}>
           {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
           {paused ? "Play" : "Pause"}

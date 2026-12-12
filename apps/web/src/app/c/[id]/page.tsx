@@ -19,7 +19,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
   if (!detail) notFound();
 
   return (
-    <main className="flex flex-1 flex-col lg:grid lg:h-dvh lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
+    <main className="flex flex-1 flex-col lg:grid lg:h-dvh lg:flex-none lg:overflow-hidden lg:grid-cols-[15rem_minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
       <ConversationSidebar conversations={listConversations()} activeId={id} />
       <ConversationView key={id} detail={detail} />
     </main>

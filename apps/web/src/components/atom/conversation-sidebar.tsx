@@ -15,7 +15,7 @@ export function ConversationSidebar({
   activeId: string;
 }) {
   return (
-    <aside className="flex flex-wrap items-center justify-between gap-x-3 border-b bg-sidebar px-4 pt-2 lg:min-h-0 lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-5 lg:border-r lg:border-b-0 lg:p-4">
+    <aside className="flex flex-wrap items-center justify-between gap-x-3 border-b bg-sidebar px-4 pt-2 max-lg:edge-fade-x lg:edge-fade-y lg:min-h-0 lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-5 lg:border-r lg:border-b-0 lg:p-4">
       <NewConversationLink
         activeId={activeId}
         label="ATOM, new conversation"

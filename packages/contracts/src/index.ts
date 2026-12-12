@@ -87,13 +87,15 @@ export type Finding = {
 /**
  * What each event carries. To agree: the brief left `payload` open.
  *
- * The seven event types have no way to say "task cancelled" or "finding
+ * `understanding.updated` is an addition to the brief's list. It carries the whole
+ * new understanding, and `change` says in one sentence what is different.
+ *
+ * The other event types have no way to say "task cancelled" or "finding
  * changed", so for now:
  * - `task.progress` can carry a new `status`, such as "cancelled".
  * - `finding.created` sent again with the same id replaces the old finding.
  * - `task.started` carries the whole `task` when the app hasn't seen it yet.
- * Separate `task.cancelled`, `finding.updated` and `understanding.updated`
- * events may be clearer. The team should decide.
+ * Separate `task.cancelled` and `finding.updated` events may be clearer. The team should decide.
  */
 export type EventPayloads = {
   "task.started": { task_id: string; task?: Task };
@@ -102,6 +104,7 @@ export type EventPayloads = {
   "task.completed": { task_id: string };
   "task.failed": { task_id: string; reason: string };
   "finding.created": { finding: Finding };
+  "understanding.updated": { understanding: Understanding; change: string };
 };
 
 export type EventType = keyof EventPayloads;

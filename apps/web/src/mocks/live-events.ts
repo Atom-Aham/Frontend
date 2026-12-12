@@ -4,7 +4,8 @@
  * - `goOnlineScript` plays when the user says the workshop must be online.
  * - `lunchAnswerScript` plays when the user answers the lunch question.
  */
-import type { Event, EventPayloads, EventType, Finding, Task } from "@atom/contracts";
+import type { Event, EventPayloads, EventType, Finding, Task, Understanding } from "@atom/contracts";
+import { understanding } from "./workshop";
 
 export type Step = {
   [Type in EventType]: { afterMs: number; type: Type; payload: EventPayloads[Type] };
@@ -66,6 +67,9 @@ const videoToolsTask: Task = {
   agent_kind: "research",
 };
 
+const FOOD_QUESTION = "Does anyone have food allergies?";
+const FOOD_DECISION = "Lunch fits the food needs you told me";
+
 export const openingScript: Step[] = [
   { afterMs: 1500, type: "task.started", payload: { task_id: "task-venues" } },
   {
@@ -102,14 +106,36 @@ export const openingScript: Step[] = [
   { afterMs: 3000, type: "task.completed", payload: { task_id: "task-agenda" } },
 ];
 
-export const lunchAnswerScript: Step[] = [
-  {
-    afterMs: 1000,
-    type: "task.progress",
-    payload: { task_id: "task-lunch", note: "Planning lunch with your answer", status: "running" },
-  },
-  { afterMs: 3500, type: "task.completed", payload: { task_id: "task-lunch" } },
-];
+/** What ATOM understood last, after everything that has happened so far. */
+function latestUnderstanding(past: Event[]): Understanding {
+  const update = past.findLast((event) => event.type === "understanding.updated");
+  return update ? update.payload.understanding : understanding;
+}
+
+export function lunchAnswerScript(past: Event[]): Step[] {
+  const before = latestUnderstanding(past);
+  return [
+    {
+      afterMs: 800,
+      type: "understanding.updated",
+      payload: {
+        change: "Plan updated: you answered the food question.",
+        understanding: {
+          ...before,
+          decisions: [...before.decisions, FOOD_DECISION],
+          open_questions: before.open_questions.filter((question) => question !== FOOD_QUESTION),
+          version: before.version + 1,
+        },
+      },
+    },
+    {
+      afterMs: 1000,
+      type: "task.progress",
+      payload: { task_id: "task-lunch", note: "Planning lunch with your answer", status: "running" },
+    },
+    { afterMs: 3500, type: "task.completed", payload: { task_id: "task-lunch" } },
+  ];
+}
 
 /** What happens depends on what ATOM had already done when the plan changed. */
 export function goOnlineScript(past: Event[]): Step[] {
@@ -129,7 +155,36 @@ export function goOnlineScript(past: Event[]): Step[] {
     payload: { task_id, note, status: "cancelled" },
   });
 
+  const before = latestUnderstanding(past);
+
   return [
+    {
+      afterMs: 800,
+      type: "understanding.updated",
+      payload: {
+        change: "Plan updated: the workshop is online now.",
+        understanding: {
+          ...before,
+          goal: "Run an online data storytelling workshop for 30 people in March.",
+          decisions: [
+            ...before.decisions.filter(
+              (decision) => decision !== "It takes one day" && decision !== FOOD_DECISION,
+            ),
+            "It happens online",
+          ],
+          open_questions: ["Which video call tool?", "One full day or two half-days?"],
+          assumptions: [
+            ...before.assumptions.map((assumption) =>
+              assumption.id === "asm-in-person"
+                ? { ...assumption, status: "rejected" as const }
+                : assumption,
+            ),
+            { id: "asm-online", text: "Everyone can join a video call", status: "assumed" },
+          ],
+          version: before.version + 1,
+        },
+      },
+    },
     stop("task-venues", "Stopped because an online workshop doesn't need a room."),
     ...(travelFailed ? [] : [stop("task-travel", "Stopped because nobody needs to travel.")]),
     ...(lunchDone ? [] : [stop("task-lunch", "Stopped because everyone will be at home.")]),

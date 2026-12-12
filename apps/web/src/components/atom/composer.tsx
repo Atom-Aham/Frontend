@@ -1,34 +1,37 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { ArrowUp, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 export function Composer({
   textareaRef,
+  draft,
+  onDraftChange,
   replying,
   onSend,
   onStop,
 }: {
   textareaRef: React.Ref<HTMLTextAreaElement>;
+  draft: string;
+  onDraftChange: (draft: string) => void;
   replying: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
 }) {
-  const [draft, setDraft] = useState("");
   const noteId = useId();
   const text = draft.trim();
 
   function submit() {
     if (!text || replying) return;
     onSend(text);
-    setDraft("");
+    onDraftChange("");
   }
 
   return (
     <form
-      className="relative border-t bg-background/80 px-4 py-3 lg:px-6"
+      className="relative border-t px-4 edge-fade-x py-3 lg:px-6"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -43,7 +46,7 @@ export function Composer({
             placeholder="Message ATOM"
             rows={1}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => onDraftChange(event.target.value)}
             onKeyDown={(event) => {
               // Enter sends, Shift+Enter adds a line. isComposing covers typing
               // in languages where Enter picks a word.
@@ -71,7 +74,7 @@ export function Composer({
               type="submit"
               disabled={!text}
               aria-label="Send message"
-              className="size-11"
+              className="size-11 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
             >
               <ArrowUp aria-hidden="true" />
             </Button>

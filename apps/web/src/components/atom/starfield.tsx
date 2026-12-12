@@ -12,7 +12,7 @@ const layers = [
 /** The moving night sky behind every page. */
 export function Starfield() {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-nebula">
       {layers.map(({ stars, loopSeconds }, index) => (
         // Two copies side by side: when the first has left, the loop restarts unseen.
         <div
