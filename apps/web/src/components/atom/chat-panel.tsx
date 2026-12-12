@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Message } from "@atom/contracts";
+import { BlackHole } from "@/components/atom/black-hole";
 import { Composer } from "@/components/atom/composer";
 import { Button } from "@/components/ui/button";
 import { sendMessage } from "@/lib/api/messages";
@@ -16,12 +17,15 @@ export function ChatPanel({
   title,
   messages: savedMessages,
   questions,
+  detailsId,
   onUserMessage,
 }: {
   conversationId: string;
   title: string;
   messages: Message[];
   questions: Question[];
+  /** Where "See ATOM's work" jumps to on small screens. */
+  detailsId: string;
   onUserMessage: (text: string) => void;
 }) {
   const [messages, setMessages] = useState(savedMessages);
@@ -104,12 +108,18 @@ export function ChatPanel({
   }
 
   return (
-    <section aria-label="Chat" className="flex min-w-0 flex-col lg:min-h-0">
-      <header className="flex items-center justify-between gap-4 border-b px-4 py-3 lg:px-6">
+    <section aria-label="Chat" className="relative isolate flex min-w-0 flex-col overflow-hidden lg:min-h-0">
+      {messages.length > 0 && (
+        <BlackHole
+          sizes="900px"
+          className="absolute top-1/2 left-1/2 -z-10 hidden w-225 -translate-1/2 opacity-15 lg:block"
+        />
+      )}
+      <header className="flex items-center justify-between gap-4 border-b px-4 py-1 lg:px-6 lg:py-3">
         <h1 className="min-w-0 truncate text-base font-semibold">{title}</h1>
         <a
-          href="#details"
-          className="shrink-0 py-2 text-sm text-primary underline-offset-4 hover:underline lg:hidden"
+          href={`#${detailsId}`}
+          className="shrink-0 py-3 text-sm text-primary underline-offset-4 hover:underline lg:hidden"
         >
           See ATOM&apos;s work
         </a>
@@ -117,9 +127,10 @@ export function ChatPanel({
 
       <div className="flex-1 px-4 py-6 lg:min-h-0 lg:overflow-y-auto lg:px-6">
         {messages.length === 0 ? (
-          <div className="mx-auto max-w-md py-16 text-center">
-            <h2 className="text-lg font-semibold">What are you working on?</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
+          <div className="flex min-h-full animate-in flex-col items-center justify-center text-center duration-700 fade-in motion-reduce:animate-none">
+            <BlackHole sizes="(min-width: 640px) 576px, 110vw" className="-my-4 w-[110vw] sm:w-144" />
+            <h2 className="text-2xl font-semibold tracking-tight">What are you working on?</h2>
+            <p className="mt-2 max-w-md text-balance text-muted-foreground">
               Tell ATOM your goal. It will split up the work and show you what it finds.
             </p>
           </div>
@@ -134,13 +145,13 @@ export function ChatPanel({
           </ol>
         )}
         {replying && (
-          <p className="mx-auto mt-3 max-w-2xl text-xs text-muted-foreground">ATOM is typing…</p>
+          <p className="mx-auto mt-3 max-w-2xl text-xs text-primary motion-safe:animate-pulse">ATOM is typing…</p>
         )}
         {questions.map((question) => (
           <section
             key={question.id}
             aria-label="ATOM needs your answer"
-            className="mx-auto mt-6 max-w-2xl rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm"
+            className="mx-auto mt-6 max-w-2xl animate-in rounded-lg border border-primary/50 bg-card px-4 py-3 text-sm duration-300 fade-in slide-in-from-bottom-2 motion-reduce:animate-none"
           >
             <p className="text-xs text-muted-foreground">Needs your answer for: {question.title}</p>
             <p className="mt-1 font-medium">{question.text}</p>
@@ -164,7 +175,7 @@ export function ChatPanel({
             </Button>
           </div>
         )}
-        <div ref={end} className="h-px" />
+        <div ref={end} className="-mt-px h-px" />
       </div>
 
       {/* Read out once, when the reply is complete, instead of word by word. */}
@@ -185,7 +196,12 @@ export function ChatPanel({
 function ChatMessage({ message }: { message: Message }) {
   const fromUser = message.role === "user";
   return (
-    <li className={cn("flex flex-col", fromUser && "items-end")}>
+    <li
+      className={cn(
+        "flex animate-in flex-col duration-300 fade-in slide-in-from-bottom-2 motion-reduce:animate-none",
+        fromUser && "items-end",
+      )}
+    >
       <span className="mb-1 text-xs text-muted-foreground">{fromUser ? "You" : "ATOM"}</span>
       <p
         className={cn(

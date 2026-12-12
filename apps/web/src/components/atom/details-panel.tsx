@@ -9,13 +9,13 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** The order the groups appear in: what needs the user comes first. */
-const taskGroups: { status: TaskStatus; title: string }[] = [
-  { status: "needs_input", title: "Needs your input" },
-  { status: "running", title: "Running" },
-  { status: "queued", title: "Waiting" },
-  { status: "done", title: "Done" },
-  { status: "failed", title: "Failed" },
-  { status: "cancelled", title: "Cancelled" },
+const taskGroups: { status: TaskStatus; title: string; dot: string }[] = [
+  { status: "needs_input", title: "Needs your input", dot: "bg-primary" },
+  { status: "running", title: "Running", dot: "bg-chart-2 motion-safe:animate-pulse" },
+  { status: "queued", title: "Waiting", dot: "border border-muted-foreground" },
+  { status: "done", title: "Done", dot: "bg-chart-3" },
+  { status: "failed", title: "Failed", dot: "bg-destructive" },
+  { status: "cancelled", title: "Cancelled", dot: "bg-muted-foreground" },
 ];
 
 const validityLabel: Record<Finding["validity"], string> = {
@@ -33,10 +33,12 @@ const assumptionLabel: Record<Understanding["assumptions"][number]["status"], st
 type Tab = "work" | "findings" | "understood";
 
 export function DetailsPanel({
+  id,
   state,
   understanding,
   children,
 }: {
+  id: string;
   state: ConversationState;
   understanding: Understanding | null;
   /** Shown above the tabs. */
@@ -56,9 +58,9 @@ export function DetailsPanel({
 
   return (
     <aside
-      id="details"
+      id={id}
       aria-label="ATOM's work"
-      className="min-w-0 border-t p-4 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+      className="min-w-0 border-t bg-sidebar p-4 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
     >
       {children}
       <p role="status" className="sr-only">
@@ -107,12 +109,13 @@ function WorkTab({ state }: { state: ConversationState }) {
 
   return (
     <div className="space-y-6">
-      {taskGroups.map(({ status, title }) => {
+      {taskGroups.map(({ status, title, dot }) => {
         const tasks = state.tasks.filter((task) => task.status === status);
         if (tasks.length === 0) return null;
         return (
           <section key={status}>
             <SectionTitle>
+              <span aria-hidden="true" className={cn("mr-2 inline-block size-2 rounded-full", dot)} />
               {title}{" "}
               <span className="font-normal text-muted-foreground tabular-nums">{tasks.length}</span>
             </SectionTitle>
@@ -131,7 +134,7 @@ function WorkTab({ state }: { state: ConversationState }) {
 
 function TaskRow({ task, note }: { task: Task; note: string | undefined }) {
   return (
-    <li className="py-3">
+    <li className="animate-in py-3 duration-500 fade-in slide-in-from-top-1 motion-reduce:animate-none">
       <h3 className={cn("font-medium", task.status === "cancelled" && "text-muted-foreground")}>
         {task.title}
       </h3>
@@ -150,7 +153,10 @@ function ActivityFeed({ activity }: { activity: Activity[] }) {
       <SectionTitle>Activity</SectionTitle>
       <ol className="space-y-2 text-xs text-muted-foreground">
         {activity.map((item) => (
-          <li key={item.id} className="flex gap-3">
+          <li
+            key={item.id}
+            className="flex animate-in gap-3 duration-500 fade-in motion-reduce:animate-none"
+          >
             <time dateTime={item.created_at} className="shrink-0 tabular-nums">
               {new Date(item.created_at).toLocaleTimeString("en-GB")}
             </time>
@@ -170,7 +176,7 @@ function FindingsTab({ findings }: { findings: Finding[] }) {
       {findings.map((finding) => {
         const current = finding.validity === "current";
         return (
-          <li key={finding.id} className="space-y-2 py-4 first:pt-0">
+          <li key={finding.id} className="animate-in space-y-2 py-4 duration-500 fade-in first:pt-0 motion-reduce:animate-none">
             <Badge variant={current ? "secondary" : "outline"}>
               {validityLabel[finding.validity]}
             </Badge>

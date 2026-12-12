@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Conversation } from "@atom/contracts";
 import { Logo } from "@/components/atom/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NEW_CONVERSATION_ID } from "@/mocks";
 
-/** On small screens this shrinks to a top bar with a back link. */
+/** On small screens this becomes a top bar, with the conversations in a row. */
 export function ConversationSidebar({
   conversations,
   activeId,
@@ -15,43 +15,75 @@ export function ConversationSidebar({
   activeId: string;
 }) {
   return (
-    <aside className="flex items-center justify-between gap-3 border-b bg-sidebar px-4 py-2 lg:min-h-0 lg:flex-col lg:items-stretch lg:justify-start lg:gap-4 lg:border-r lg:border-b-0 lg:p-4">
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center gap-2 rounded-md"
-        aria-label="ATOM, all conversations"
+    <aside className="flex flex-wrap items-center justify-between gap-x-3 border-b bg-sidebar px-4 pt-2 lg:min-h-0 lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-5 lg:border-r lg:border-b-0 lg:p-4">
+      <NewConversationLink
+        activeId={activeId}
+        label="ATOM, new conversation"
+        className="inline-flex min-h-11 items-center rounded-md lg:px-1"
       >
-        <ArrowLeft className="size-4 text-muted-foreground lg:hidden" aria-hidden="true" />
         <Logo />
-      </Link>
-      <Link
-        href={`/c/${NEW_CONVERSATION_ID}`}
-        className={cn(buttonVariants({ variant: "outline" }), "h-11 px-3 lg:h-9")}
+      </NewConversationLink>
+      <NewConversationLink
+        activeId={activeId}
+        className={cn(buttonVariants({ variant: "outline" }), "h-11 px-3 lg:h-10")}
       >
         <Plus aria-hidden="true" />
         New conversation
-      </Link>
-      <nav aria-label="Conversations" className="hidden min-h-0 overflow-y-auto lg:block">
-        <ul className="space-y-1">
-          {conversations.map((conversation) => {
-            const active = conversation.id === activeId;
-            return (
-              <li key={conversation.id}>
-                <Link
-                  href={`/c/${conversation.id}`}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "block truncate rounded-md px-3 py-2 text-sm hover:bg-foreground/5",
-                    active && "bg-foreground/5 font-medium",
-                  )}
-                >
-                  {conversation.title}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      </NewConversationLink>
+      <nav
+        aria-label="Conversations"
+        className="flex w-full min-w-0 items-center gap-1 overflow-x-auto py-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:items-stretch lg:overflow-y-auto lg:py-0"
+      >
+        {conversations.map((conversation) => {
+          const active = conversation.id === activeId;
+          return (
+            <Link
+              key={conversation.id}
+              href={`/c/${conversation.id}`}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "max-w-60 shrink-0 truncate rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground lg:max-w-none lg:py-2",
+                active && "bg-foreground/8 text-foreground",
+              )}
+            >
+              {conversation.title}
+            </Link>
+          );
+        })}
+        <Link
+          href="/sign-in"
+          className="ml-auto shrink-0 rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:mt-auto lg:py-2"
+        >
+          Sign out
+        </Link>
       </nav>
     </aside>
+  );
+}
+
+/** Inside a new conversation a normal link would do nothing, so reload instead. */
+function NewConversationLink({
+  activeId,
+  label,
+  className,
+  children,
+}: {
+  activeId: string;
+  label?: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const href = `/c/${NEW_CONVERSATION_ID}`;
+  if (activeId === NEW_CONVERSATION_ID) {
+    return (
+      <a href={href} aria-label={label} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} aria-label={label} className={className}>
+      {children}
+    </Link>
   );
 }
