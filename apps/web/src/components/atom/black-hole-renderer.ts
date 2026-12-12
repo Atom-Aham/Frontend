@@ -13,6 +13,7 @@
 const WIDTH = 1088;
 const HEIGHT = 612;
 const FRAME_MS = 1000 / 30;
+const LOOP_SECONDS = 1400;
 
 const vertexShader = `#version 300 es
 void main() {
@@ -79,7 +80,10 @@ const float INNER = 2.5;
 const float OUTER = 9.5;
 const float TAU = 6.2831853;
 /** Seconds before the pattern is renewed. Without this it would wind up tight. */
-const float CYCLE = 14.0;
+const float CYCLE = 5.0;
+/** The clock restarts after this many seconds. Everything must line up again by then. */
+const float LOOP = ${LOOP_SECONDS}.0;
+const int CLUMPS = 6;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -99,21 +103,42 @@ float noise(float radius, float turn, float repeats) {
 }
 
 float streaks(float radius, float turns) {
-  float fine = 0.5 * noise(radius * 5.0, turns * 6.0, 6.0)
-    + 0.3 * noise(radius * 13.0, turns * 12.0, 12.0)
-    + 0.2 * noise(radius * 30.0, turns * 20.0, 20.0);
+  float fine = 0.5 * noise(radius * 2.6, turns * 13.0, 13.0)
+    + 0.3 * noise(radius * 7.0, turns * 22.0, 22.0)
+    + 0.2 * noise(radius * 22.0, turns * 30.0, 30.0);
   float clumps = noise(radius * 1.4 + 50.0, turns * 5.0, 5.0);
   return fine * (0.55 + 0.9 * clumps);
+}
+
+// Turns per second. The inner disk orbits faster.
+float orbitSpeed(float radius) {
+  return 0.2 * pow(INNER / radius, 1.5);
+}
+
+// Bright clumps of gas with a tail behind them. They make the spin easy to see.
+float clumps(float radius, float turns) {
+  float sum = 0.0;
+  for (int i = 0; i < CLUMPS; i++) {
+    float n = float(i);
+    float home = 3.0 + 0.75 * n;
+    float speed = floor(orbitSpeed(home) * LOOP + 0.5) / LOOP;
+    float ahead = fract(turns - n * 0.381966 - speed * time + 0.5) - 0.5;
+    float tail = ahead > 0.0 ? 0.025 : 0.1;
+    float across = (radius - home) / (0.5 + 0.06 * n);
+    sum += exp(-pow(ahead / tail, 2.0) - across * across);
+  }
+  return sum;
 }
 
 void addDisk(vec2 hit, inout vec3 light, inout float through) {
   float radius = length(hit);
   if (radius < INNER) return;
   float along = (radius - INNER) / (OUTER - INNER);
-  float turns = atan(hit.y, hit.x) / TAU + 2.2 / sqrt(radius);
+  float angle = atan(hit.y, hit.x) / TAU;
+  float turns = angle + 0.8 / sqrt(radius);
 
-  // The inner disk orbits faster. Two copies fade in and out in turn.
-  float speed = 0.13 * pow(INNER / radius, 1.5);
+  // Two copies of the pattern fade in and out in turn.
+  float speed = orbitSpeed(radius);
   float a = fract(time / CYCLE);
   float b = fract(time / CYCLE + 0.5);
   float pattern = mix(
@@ -122,7 +147,7 @@ void addDisk(vec2 hit, inout vec3 light, inout float through) {
     1.0 - abs(2.0 * a - 1.0));
 
   float edge = min(1.0, along * 14.0) * pow(1.0 - along, 1.6);
-  float density = edge * (0.2 + 1.7 * pow(pattern, 1.5));
+  float density = edge * (0.08 + 1.3 * pow(pattern, 1.8)) * (0.5 + 3.6 * clumps(radius, angle));
 
   // The side moving towards the camera looks brighter.
   float towards = -hit.x / radius * sqrt(0.5 / (radius - 1.0));
@@ -147,6 +172,9 @@ void main() {
   float ring = exp(-pow((last.w - 2.63) / 0.03, 2.0));
   float side = 1.0 - 0.9 * (gl_FragCoord.x / SIZE.x - 0.5) * 4.0;
   light += through * ring * side * vec3(0.75, 0.5, 0.27);
+
+  // A slow pulse, like breathing.
+  light *= 1.0 + 0.14 * sin(time * TAU / 5.0);
 
   vec3 rgb = pow(1.0 - exp(-light * 1.5), vec3(1.0 / 1.5));
   float alpha = max(max(last.z, 1.0 - through), max(rgb.r, max(rgb.g, rgb.b)));
@@ -201,7 +229,7 @@ export function startBlackHole(canvas: HTMLCanvasElement, onLost: () => void): (
     frame = requestAnimationFrame(draw);
     if (now - lastDrawn < FRAME_MS - 2) return;
     lastDrawn = now;
-    gl.uniform1f(time, (now / 1000) % 1400);
+    gl.uniform1f(time, (now / 1000) % LOOP_SECONDS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const visibility = new IntersectionObserver(([entry]) => {

@@ -8,8 +8,8 @@ import picture from "../../../public/black-hole.webp";
 
 /**
  * Decoration only. Shows a still picture first, then swaps in the moving one.
- * The picture stays if the device can't draw the moving one, or if the user
- * asked their device for less motion.
+ * If the device can't draw the moving one, the picture stays and its glow pulses.
+ * If the user asked their device for less motion, the picture stays still.
  */
 export function BlackHole({ className, sizes }: { className?: string; sizes: string }) {
   const container = useRef<HTMLDivElement>(null);
@@ -58,7 +58,7 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
         sizes={sizes}
         loading="eager"
         draggable={false}
-        className={cn("h-auto w-full", moving && "opacity-45 blur-xl")}
+        className={cn("h-auto w-full", moving ? "opacity-45 blur-xl" : "motion-safe:animate-glow")}
       />
     </div>
   );
