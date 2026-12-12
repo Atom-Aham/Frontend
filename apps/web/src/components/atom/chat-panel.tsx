@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, Copy, Paperclip } from "lucide-react";
 import type { Message } from "@atom/contracts";
 import { BlackHole } from "@/components/atom/black-hole";
 import { Composer } from "@/components/atom/composer";
@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 
 /** Something a task needs to know before it can go on. */
 export type Question = { id: string; title: string; text: string };
+
+/** The files are only names for now. ATOM can't read files yet. */
+type ChatMessage = Message & { fileNames?: string[] };
 
 /** Ideas for an empty chat. Choosing one only fills in the message box. */
 const examples = [
@@ -37,7 +40,7 @@ export function ChatPanel({
   detailsId: string;
   onUserMessage: (text: string) => void;
 }) {
-  const [messages, setMessages] = useState(savedMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>(savedMessages);
   const [draft, setDraft] = useState("");
   const [replying, setReplying] = useState(false);
   /** Text of the message that got no reply, so "Try again" can resend it. */
@@ -47,6 +50,9 @@ export function ChatPanel({
   const end = useRef<HTMLDivElement>(null);
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const streak = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLFormElement>(null);
+  /** Where the message box was before the first message moved it down. */
+  const composerTop = useRef<number | null>(null);
 
   // Stop the reply when the user leaves the page.
   useEffect(() => () => controller.current?.abort(), []);
@@ -56,6 +62,19 @@ export function ChatPanel({
     setThinking(replying);
     return () => setThinking(false);
   }, [replying]);
+
+  // The message box starts in the middle and glides down after the first message.
+  const isEmpty = messages.length === 0;
+  useLayoutEffect(() => {
+    if (isEmpty || composerTop.current === null || !composer.current) return;
+    const distance = composerTop.current - composer.current.getBoundingClientRect().top;
+    composerTop.current = null;
+    if (prefersLessMotion()) return;
+    composer.current.animate(
+      [{ transform: `translateY(${distance}px)` }, { transform: "translateY(0)" }],
+      { duration: 700, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" },
+    );
+  }, [isEmpty]);
 
   // Keep new messages in view, but leave the page alone when it first opens.
   const lastMessage = messages.at(-1);
@@ -69,7 +88,7 @@ export function ChatPanel({
   const questionCount = questions.length;
   useEffect(() => {
     const chat = end.current?.parentElement;
-    if (questionCount > 0 && chat) chat.scrollTop = chat.scrollHeight;
+    if (questionCount > 0 && chat) chat.scrollTo(0, chat.scrollHeight);
   }, [questionCount]);
 
   function createMessage(role: Message["role"], text: string): Message {
@@ -82,8 +101,9 @@ export function ChatPanel({
     };
   }
 
-  function send(text: string) {
-    const question = createMessage("user", text);
+  function send(text: string, fileNames: string[]) {
+    const question = { ...createMessage("user", text), fileNames };
+    if (isEmpty) composerTop.current = composer.current?.getBoundingClientRect().top ?? null;
     setMessages((current) => [...current, question]);
     onUserMessage(text);
     sendStreak();
@@ -145,8 +165,8 @@ export function ChatPanel({
   }
 
   return (
-    <section aria-label="Chat" className="relative isolate flex min-w-0 flex-col max-lg:overflow-hidden lg:min-h-0">
-      {messages.length > 0 && (
+    <section aria-label="Chat" className={cn("relative isolate flex min-w-0 flex-col max-lg:overflow-hidden lg:min-h-0", isEmpty && "lg:overflow-x-hidden lg:overflow-y-auto")}>
+      {!isEmpty && (
         <BlackHole
           sizes="900px"
           className="absolute top-1/2 left-1/2 -z-10 hidden w-225 -translate-1/2 opacity-15 transition-opacity duration-1000 in-data-[mood=thinking]:opacity-40 in-data-[mood=working]:opacity-22 lg:block"
@@ -160,7 +180,7 @@ export function ChatPanel({
           <div className="-ml-0.5 h-28 w-1 rounded-full bg-linear-to-b from-primary to-transparent shadow-[0_-4px_18px_1px_var(--primary)]" />
         </div>
       </div>
-      <header className="flex items-center justify-between gap-4 border-b px-4 py-1 edge-fade-x lg:px-6 lg:py-3">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-1 edge-fade-x lg:px-6 lg:py-3">
         <h1 className="min-w-0 truncate text-base font-semibold">{title}</h1>
         <a
           href={`#${detailsId}`}
@@ -170,27 +190,19 @@ export function ChatPanel({
         </a>
       </header>
 
-      <div className="flex-1 px-4 py-6 lg:min-h-0 lg:overflow-y-auto lg:px-6">
-        {messages.length === 0 ? (
-          <div className="flex min-h-full animate-in flex-col items-center justify-center text-center duration-700 fade-in motion-reduce:animate-none">
-            <BlackHole sizes="(min-width: 640px) 576px, 110vw" className="-my-4 w-[110vw] sm:w-144 lg:w-[min(36rem,100%+3rem,75dvh)]" />
+      <div
+        className={cn(
+          "px-4 lg:px-6",
+          isEmpty ? "mt-auto pt-6 pb-3 lg:pt-0" : "flex-1 py-6 lg:min-h-0 lg:overflow-y-auto",
+        )}
+      >
+        {isEmpty ? (
+          <div className="flex animate-in flex-col items-center justify-center text-center duration-700 fade-in motion-reduce:animate-none">
+            <BlackHole sizes="(min-width: 640px) 576px, 110vw" className="-my-4 w-[110vw] sm:w-144 lg:w-[min(36rem,100%+3rem,60dvh)]" />
             <h2 className="text-2xl font-semibold tracking-tight">What are you working on?</h2>
             <p className="mt-2 max-w-md text-balance text-muted-foreground">
               Tell ATOM your goal. It will split up the work and show you what it finds.
             </p>
-            <ul aria-label="Example messages" className="mt-6 flex flex-wrap justify-center gap-2">
-              {examples.map((example) => (
-                <li key={example}>
-                  <Button
-                    variant="outline"
-                    className="h-11 rounded-full px-4 font-normal lg:h-9"
-                    onClick={() => chooseExample(example)}
-                  >
-                    {example}
-                  </Button>
-                </li>
-              ))}
-            </ul>
           </div>
         ) : (
           <ol className="mx-auto max-w-2xl space-y-6">
@@ -198,7 +210,7 @@ export function ChatPanel({
             {messages
               .filter((message) => message.text !== "")
               .map((message) => (
-                <ChatMessage
+                <ChatBubble
                   key={message.id}
                   message={message}
                   isComplete={!replying || message.id !== lastMessage?.id}
@@ -246,18 +258,35 @@ export function ChatPanel({
       </p>
 
       <Composer
+        formRef={composer}
         textareaRef={messageBox}
         draft={draft}
         onDraftChange={setDraft}
         replying={replying}
+        isCentred={isEmpty}
         onSend={send}
         onStop={() => controller.current?.abort()}
       />
+      {isEmpty && (
+        <ul aria-label="Example messages" className="mt-3 mb-auto flex animate-in flex-wrap justify-center gap-2 px-4 pb-6 lg:pb-20 duration-700 fade-in motion-reduce:animate-none">
+          {examples.map((example) => (
+            <li key={example}>
+              <Button
+                variant="outline"
+                className="h-11 rounded-full px-4 font-normal lg:h-9"
+                onClick={() => chooseExample(example)}
+              >
+                {example}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-function ChatMessage({ message, isComplete }: { message: Message; isComplete: boolean }) {
+function ChatBubble({ message, isComplete }: { message: ChatMessage; isComplete: boolean }) {
   const fromUser = message.role === "user";
   return (
     <li
@@ -275,6 +304,15 @@ function ChatMessage({ message, isComplete }: { message: Message; isComplete: bo
       >
         {message.text}
       </p>
+      {message.fileNames?.map((name, index) => (
+        <span
+          key={`${name}-${index}`}
+          className="mt-1.5 flex max-w-[85%] items-center gap-2 rounded-lg bg-muted/80 px-3 py-1.5 text-sm"
+        >
+          <Paperclip aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+          <span className="truncate">{name}</span>
+        </span>
+      ))}
       {!fromUser && isComplete && <CopyButton text={message.text} />}
     </li>
   );
