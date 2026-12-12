@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 export function Composer({
+  textareaRef,
   replying,
   onSend,
   onStop,
 }: {
+  textareaRef: React.Ref<HTMLTextAreaElement>;
   replying: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -34,6 +36,7 @@ export function Composer({
       <div className="mx-auto max-w-2xl">
         <div className="flex items-end gap-2">
           <Textarea
+            ref={textareaRef}
             aria-label="Message ATOM"
             aria-describedby="composer-note"
             placeholder="Message ATOM"

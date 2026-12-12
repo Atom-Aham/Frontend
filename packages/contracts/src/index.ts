@@ -84,19 +84,35 @@ export type Finding = {
   validity: FindingValidity;
 };
 
-export type EventType =
-  | "task.started"
-  | "task.progress"
-  | "task.needs_input"
-  | "task.completed"
-  | "task.failed"
-  | "finding.created";
+/**
+ * What each event carries. To agree: the brief left `payload` open.
+ *
+ * The seven event types have no way to say "task cancelled" or "finding
+ * changed", so for now:
+ * - `task.progress` can carry a new `status`, such as "cancelled".
+ * - `finding.created` sent again with the same id replaces the old finding.
+ * - `task.started` carries the whole `task` when the app hasn't seen it yet.
+ * Separate `task.cancelled`, `finding.updated` and `understanding.updated`
+ * events may be clearer. The team should decide.
+ */
+export type EventPayloads = {
+  "task.started": { task_id: string; task?: Task };
+  "task.progress": { task_id: string; note: string; status?: TaskStatus };
+  "task.needs_input": { task_id: string; question: string };
+  "task.completed": { task_id: string };
+  "task.failed": { task_id: string; reason: string };
+  "finding.created": { finding: Finding };
+};
+
+export type EventType = keyof EventPayloads;
 
 /** Named `Event` in the team brief. Import it by name to avoid the DOM `Event`. */
 export type Event = {
-  id: string;
-  conversation_id: string;
-  type: EventType;
-  payload: Record<string, unknown>;
-  created_at: string;
-};
+  [Type in EventType]: {
+    id: string;
+    conversation_id: string;
+    type: Type;
+    payload: EventPayloads[Type];
+    created_at: string;
+  };
+}[EventType];

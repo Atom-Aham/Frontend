@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ChatPanel } from "@/components/atom/chat-panel";
 import { ConversationSidebar } from "@/components/atom/conversation-sidebar";
-import { DetailsPanel } from "@/components/atom/details-panel";
+import { ConversationView } from "@/components/atom/conversation-view";
 import { getConversation, listConversations, NEW_CONVERSATION_ID } from "@/mocks";
 
 export function generateStaticParams() {
@@ -22,18 +21,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
   return (
     <main className="flex flex-1 flex-col lg:grid lg:h-dvh lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
       <ConversationSidebar conversations={listConversations()} activeId={id} />
-      <ChatPanel
-        key={id}
-        conversationId={id}
-        title={detail.conversation.title}
-        messages={detail.messages}
-      />
-      <DetailsPanel
-        plans={detail.plans}
-        tasks={detail.tasks}
-        findings={detail.findings}
-        understanding={detail.understanding}
-      />
+      <ConversationView key={id} detail={detail} />
     </main>
   );
 }
