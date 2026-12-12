@@ -26,7 +26,7 @@ export async function POST(
     );
   }
 
-  return new Response(streamReply(body.data.text), {
+  return new Response(streamReply(id, body.data.text), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-store",

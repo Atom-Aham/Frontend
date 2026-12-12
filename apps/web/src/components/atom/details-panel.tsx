@@ -163,7 +163,9 @@ function ActivityFeed({ activity }: { activity: Activity[] }) {
             className="flex animate-in gap-3 duration-500 fade-in motion-reduce:animate-none"
           >
             <time dateTime={item.created_at} className="shrink-0 tabular-nums">
-              {new Date(item.created_at).toLocaleTimeString("en-GB")}
+              {item.isLive
+                ? new Date(item.created_at).toLocaleTimeString("en-GB")
+                : formatDate(item.created_at)}
             </time>
             <span>{item.text}</span>
           </li>

@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { mockEventSource } from "@/lib/events/mock-event-source";
 
 /** Only shown while developing. Plays the pretend live updates again. */
-export function DemoControls({ onRestart }: { onRestart: () => void }) {
+export function DemoControls({
+  onRestart,
+  children,
+}: {
+  onRestart: () => void;
+  /** A hint about what to try. */
+  children?: React.ReactNode;
+}) {
   const [paused, setPaused] = useState(mockEventSource.isPaused);
 
   function togglePaused() {
@@ -31,7 +38,7 @@ export function DemoControls({ onRestart }: { onRestart: () => void }) {
           Restart
         </Button>
       </div>
-      <p>To change the plan, send: Let&apos;s make it online</p>
+      {children}
     </section>
   );
 }
