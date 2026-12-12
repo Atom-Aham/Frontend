@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChatPanel } from "@/components/atom/chat-panel";
 import { DemoControls } from "@/components/atom/demo-controls";
 import { DetailsPanel } from "@/components/atom/details-panel";
 import { mockEventSource } from "@/lib/events/mock-event-source";
 import { useConversationEvents } from "@/lib/events/use-conversation-events";
+import { flare, prefersLessMotion, setWorking } from "@/lib/space";
 import { NEW_CONVERSATION_ID, type ConversationDetail } from "@/mocks";
 import { storyScripts } from "@/mocks/stories";
 
@@ -47,8 +48,16 @@ function LiveConversation({
     .filter((task) => task.status === "needs_input")
     .map((task) => ({ id: task.id, title: task.title, text: state.notes[task.id] ?? "" }));
 
+  // While tasks run, the black hole is busier.
+  const isWorking = state.tasks.some((task) => task.status === "running");
+  useEffect(() => {
+    setWorking(isWorking);
+    return () => setWorking(false);
+  }, [isWorking]);
+
   return (
     <>
+      <FindingStar count={state.findings.length} />
       <ChatPanel
         conversationId={conversation.id}
         title={conversation.title}
@@ -65,5 +74,36 @@ function LiveConversation({
         )}
       </DetailsPanel>
     </>
+  );
+}
+
+/** A new finding arrives as a shooting star, and the black hole flares up. */
+function FindingStar({ count }: { count: number }) {
+  const star = useRef<HTMLDivElement>(null);
+  const seen = useRef(count);
+
+  useEffect(() => {
+    const isNew = count > seen.current;
+    seen.current = count;
+    if (!isNew) return;
+    flare();
+    if (prefersLessMotion()) return;
+    star.current?.animate(
+      [
+        { opacity: 0, transform: "translateX(-60vw)" },
+        { opacity: 1, offset: 0.3 },
+        { opacity: 0, transform: "translateX(0)" },
+      ],
+      { duration: 1300, easing: "ease-in" },
+    );
+  }, [count]);
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none fixed top-1/3 right-[8vw] -z-10 rotate-14">
+      <div
+        ref={star}
+        className="h-0.5 w-44 rounded-full bg-linear-to-l from-primary to-transparent opacity-0"
+      />
+    </div>
   );
 }

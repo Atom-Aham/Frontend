@@ -7,6 +7,7 @@ import { BlackHole } from "@/components/atom/black-hole";
 import { Composer } from "@/components/atom/composer";
 import { Button } from "@/components/ui/button";
 import { sendMessage } from "@/lib/api/messages";
+import { prefersLessMotion, setThinking } from "@/lib/space";
 import { cn } from "@/lib/utils";
 
 /** Something a task needs to know before it can go on. */
@@ -45,9 +46,16 @@ export function ChatPanel({
   const nextId = useRef(1);
   const end = useRef<HTMLDivElement>(null);
   const messageBox = useRef<HTMLTextAreaElement>(null);
+  const streak = useRef<HTMLDivElement>(null);
 
   // Stop the reply when the user leaves the page.
   useEffect(() => () => controller.current?.abort(), []);
+
+  // While ATOM replies, the black hole spins faster.
+  useEffect(() => {
+    setThinking(replying);
+    return () => setThinking(false);
+  }, [replying]);
 
   // Keep new messages in view, but leave the page alone when it first opens.
   const lastMessage = messages.at(-1);
@@ -78,7 +86,22 @@ export function ChatPanel({
     const question = createMessage("user", text);
     setMessages((current) => [...current, question]);
     onUserMessage(text);
+    sendStreak();
     void getReply(text);
+  }
+
+  /** The message flies into the black hole as a streak of light. */
+  function sendStreak() {
+    if (prefersLessMotion()) return;
+    streak.current?.animate(
+      [
+        { opacity: 0, transform: "translateY(0)" },
+        { opacity: 1, offset: 0.2 },
+        { opacity: 0.9, offset: 0.8 },
+        { opacity: 0, transform: "translateY(-100%)" },
+      ],
+      { duration: 900, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+    );
   }
 
   function chooseExample(text: string) {
@@ -126,9 +149,17 @@ export function ChatPanel({
       {messages.length > 0 && (
         <BlackHole
           sizes="900px"
-          className="absolute top-1/2 left-1/2 -z-10 hidden w-225 -translate-1/2 opacity-15 lg:block"
+          className="absolute top-1/2 left-1/2 -z-10 hidden w-225 -translate-1/2 opacity-15 transition-opacity duration-1000 in-data-[mood=thinking]:opacity-40 in-data-[mood=working]:opacity-22 lg:block"
         />
       )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 bottom-24 left-1/2 -z-10 max-lg:hidden"
+      >
+        <div ref={streak} className="flex h-full items-end opacity-0">
+          <div className="-ml-0.5 h-28 w-1 rounded-full bg-linear-to-b from-primary to-transparent shadow-[0_-4px_18px_1px_var(--primary)]" />
+        </div>
+      </div>
       <header className="flex items-center justify-between gap-4 border-b px-4 py-1 edge-fade-x lg:px-6 lg:py-3">
         <h1 className="min-w-0 truncate text-base font-semibold">{title}</h1>
         <a

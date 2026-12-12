@@ -11,6 +11,7 @@
   --animate-drift: drift 240s linear infinite;
   --animate-shooting-star: shooting-star 19s ease-out 6s infinite;
   --animate-orbit: orbit 9s linear infinite;
+  --animate-planet: planet 46s linear infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -98,6 +99,13 @@
   border-image: linear-gradient(to bottom, transparent, oklch(1 0 0 / 16%), transparent) 1;
 }
 
+/* A round shadow on one side and a glow around it, in the planet's own colour. */
+@utility shadow-planet {
+  box-shadow:
+    inset -3px -3px 5px oklch(0 0 0 / 45%),
+    0 0 14px 2px color-mix(in oklab, currentColor 65%, transparent);
+}
+
 /* Faint coloured clouds, lit by the black hole. */
 @utility bg-nebula {
   background-image:
@@ -146,6 +154,15 @@
   }
   to {
     offset-distance: 150%;
+  }
+}
+
+@keyframes planet {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
   }
 }
 

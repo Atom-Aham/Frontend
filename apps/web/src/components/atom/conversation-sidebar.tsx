@@ -58,11 +58,18 @@ export function ConversationSidebar({
                 href={`/c/${conversation.id}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "max-w-60 shrink-0 truncate rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground lg:max-w-none lg:py-2",
+                  "relative max-w-60 shrink-0 truncate rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground lg:max-w-none lg:py-2",
                   active && "bg-foreground/8 text-foreground",
                 )}
               >
                 {conversation.title}
+                {/* Glows while ATOM works. The task list says the same in words. */}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 right-2 size-1.5 rounded-full bg-chart-2 opacity-0 transition-opacity duration-700 in-data-[mood=thinking]:opacity-100 in-data-[mood=working]:opacity-100 in-data-[mood=thinking]:motion-safe:animate-pulse in-data-[mood=working]:motion-safe:animate-pulse"
+                  />
+                )}
                 <time
                   dateTime={conversation.created_at}
                   className="mt-0.5 block text-xs text-muted-foreground max-lg:hidden"

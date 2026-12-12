@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
+import { TaskOrbit } from "@/components/atom/task-orbit";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Activity, ConversationState } from "@/lib/events/reducer";
@@ -9,13 +10,13 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** The order the groups appear in: what needs the user comes first. */
-const taskGroups: { status: TaskStatus; title: string; dot: string }[] = [
-  { status: "needs_input", title: "Needs your input", dot: "bg-primary" },
-  { status: "running", title: "Running", dot: "bg-chart-2 motion-safe:animate-pulse" },
-  { status: "queued", title: "Waiting", dot: "border border-muted-foreground" },
-  { status: "done", title: "Done", dot: "bg-chart-3" },
-  { status: "failed", title: "Failed", dot: "bg-destructive" },
-  { status: "cancelled", title: "Cancelled", dot: "bg-muted-foreground" },
+const taskGroups: { status: TaskStatus; title: string; dot: string; planet: string }[] = [
+  { status: "needs_input", title: "Needs your input", dot: "bg-primary", planet: "text-primary ring-2 ring-primary/60 ring-offset-3 ring-offset-background shadow-planet" },
+  { status: "running", title: "Running", dot: "bg-chart-2 motion-safe:animate-pulse", planet: "text-chart-2 shadow-planet motion-safe:animate-pulse" },
+  { status: "queued", title: "Waiting", dot: "border border-muted-foreground", planet: "text-muted-foreground opacity-50" },
+  { status: "done", title: "Done", dot: "bg-chart-3", planet: "text-chart-3 shadow-planet" },
+  { status: "failed", title: "Failed", dot: "bg-destructive", planet: "text-destructive shadow-planet" },
+  { status: "cancelled", title: "Cancelled", dot: "bg-muted-foreground", planet: "text-muted-foreground opacity-30 scale-60" },
 ];
 
 const validityLabel: Record<Finding["validity"], string> = {
@@ -108,12 +109,38 @@ function NewCount({ count }: { count: number }) {
 }
 
 function WorkTab({ state }: { state: ConversationState }) {
+  const list = useRef<HTMLDivElement>(null);
+  /** The task the user points at, in the list or among the planets. */
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  function showTask(id: string) {
+    const row = list.current?.querySelector<HTMLElement>(`[data-task="${id}"]`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setActiveId(id);
+  }
+
   if (state.tasks.length === 0) {
     return <Empty>Tasks will show up here once ATOM starts working.</Empty>;
   }
 
   return (
-    <div className="space-y-6">
+    <div ref={list} className="space-y-6">
+      <TaskOrbit
+        planets={state.tasks.map(({ id, title, status }) => {
+          const group = taskGroups.find((item) => item.status === status);
+          return {
+            id,
+            title,
+            status: group?.title ?? status,
+            className: group?.planet ?? "",
+            isLeaving: status === "cancelled",
+          };
+        })}
+        activeId={activeId}
+        onActiveChange={setActiveId}
+        onSelect={showTask}
+      />
       {taskGroups.map(({ status, title, dot }) => {
         const tasks = state.tasks.filter((task) => task.status === status);
         if (tasks.length === 0) return null;
@@ -126,7 +153,13 @@ function WorkTab({ state }: { state: ConversationState }) {
             </SectionTitle>
             <ul className="divide-y border-y">
               {tasks.map((task) => (
-                <TaskRow key={task.id} task={task} note={state.notes[task.id]} />
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  note={state.notes[task.id]}
+                  isActive={task.id === activeId}
+                  onActiveChange={(isActive) => setActiveId(isActive ? task.id : null)}
+                />
               ))}
             </ul>
           </section>
@@ -137,9 +170,30 @@ function WorkTab({ state }: { state: ConversationState }) {
   );
 }
 
-function TaskRow({ task, note }: { task: Task; note: string | undefined }) {
+function TaskRow({
+  task,
+  note,
+  isActive,
+  onActiveChange,
+}: {
+  task: Task;
+  note: string | undefined;
+  isActive: boolean;
+  onActiveChange: (isActive: boolean) => void;
+}) {
   return (
-    <li className="animate-in py-3 duration-500 fade-in slide-in-from-top-1 motion-reduce:animate-none">
+    <li
+      data-task={task.id}
+      tabIndex={-1}
+      onPointerEnter={() => onActiveChange(true)}
+      onPointerLeave={() => onActiveChange(false)}
+      onFocus={() => onActiveChange(true)}
+      onBlur={() => onActiveChange(false)}
+      className={cn(
+        "animate-in py-3 transition-[background-color,box-shadow] duration-500 outline-none fade-in slide-in-from-top-1 motion-reduce:animate-none",
+        isActive && "bg-foreground/5 shadow-[-0.5rem_0_0_0,0.5rem_0_0_0] shadow-foreground/5",
+      )}
+    >
       <h3 className={cn("font-medium", task.status === "cancelled" && "text-muted-foreground")}>
         {task.title}
       </h3>

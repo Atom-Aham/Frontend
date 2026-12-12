@@ -1,3 +1,5 @@
+import { readSpace } from "@/lib/space";
+
 /**
  * Draws a moving black hole with the graphics card (WebGL 2).
  *
@@ -5,7 +7,8 @@
  * ray meets the glowing disk. Gravity bends the rays, which is why the disk also
  * appears above and below the dark centre.
  * Step 2 runs for every frame: it only looks up those points and moves the
- * disk's pattern along, so it is cheap.
+ * disk's pattern along, so it is cheap. When ATOM is busy the disk turns faster
+ * and shines brighter.
  *
  * Distances are in units of the black hole's radius.
  */
@@ -73,6 +76,7 @@ precision highp float;
 uniform highp sampler2D firstHits;
 uniform highp sampler2D lastHit;
 uniform float time;
+uniform float glow;
 out vec4 color;
 
 const vec2 SIZE = vec2(${WIDTH}.0, ${HEIGHT}.0);
@@ -174,7 +178,7 @@ void main() {
   light += through * ring * side * vec3(0.75, 0.5, 0.27);
 
   // A slow pulse, like breathing.
-  light *= 1.0 + 0.14 * sin(time * TAU / 5.0);
+  light *= glow + 0.14 * sin(time * TAU / 5.0);
 
   vec3 rgb = pow(1.0 - exp(-light * 1.5), vec3(1.0 / 1.5));
   float alpha = max(max(last.z, 1.0 - through), max(rgb.r, max(rgb.g, rgb.b)));
@@ -222,14 +226,24 @@ export function startBlackHole(canvas: HTMLCanvasElement, onLost: () => void): (
   gl.uniform1i(gl.getUniformLocation(disk, "firstHits"), 0);
   gl.uniform1i(gl.getUniformLocation(disk, "lastHit"), 1);
   const time = gl.getUniformLocation(disk, "time");
+  const glow = gl.getUniformLocation(disk, "glow");
   let frame = 0;
-  let lastDrawn = 0;
+  let lastDrawn = performance.now();
+  let clock = lastDrawn / 1000;
+  let energy = 0;
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
     if (now - lastDrawn < FRAME_MS - 2) return;
+    // After a pause, carry on from where it stopped.
+    const seconds = Math.min(Math.max(now - lastDrawn, 0), 100) / 1000;
     lastDrawn = now;
-    gl.uniform1f(time, (now / 1000) % LOOP_SECONDS);
+    // Change speed and brightness little by little, never in one jump.
+    const space = readSpace(now);
+    energy += (space.energy - energy) * (1 - Math.exp(-seconds / 0.7));
+    clock = (clock + seconds * (1 + 1.8 * energy)) % LOOP_SECONDS;
+    gl.uniform1f(time, clock);
+    gl.uniform1f(glow, 1 + 0.6 * energy + 1.6 * space.flash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const visibility = new IntersectionObserver(([entry]) => {
