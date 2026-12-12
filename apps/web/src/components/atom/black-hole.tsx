@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { startBlackHole } from "@/components/atom/black-hole-renderer";
+import { Parallax } from "@/components/atom/parallax";
 import { cn } from "@/lib/utils";
 import picture from "../../../public/black-hole.webp";
 
@@ -47,19 +48,22 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
 
   return (
     <div
-      ref={container}
       aria-hidden="true"
       className={cn("pointer-events-none relative max-w-none select-none", className)}
     >
-      {/* Behind the moving disk, the same picture blurred becomes its glow. */}
-      <Image
-        src={picture}
-        alt=""
-        sizes={sizes}
-        loading="eager"
-        draggable={false}
-        className={cn("h-auto w-full transition-[opacity,filter] duration-1000", moving ? "opacity-45 blur-xl" : "motion-safe:animate-glow")}
-      />
+      <Parallax pixels={16}>
+        <div ref={container} className="relative">
+          {/* Behind the moving disk, the same picture blurred becomes its glow. */}
+          <Image
+            src={picture}
+            alt=""
+            sizes={sizes}
+            loading="eager"
+            draggable={false}
+            className={cn("h-auto w-full transition-[opacity,filter] duration-1000", moving ? "opacity-45 blur-xl" : "motion-safe:animate-glow")}
+          />
+        </div>
+      </Parallax>
     </div>
   );
 }

@@ -1,28 +1,30 @@
+import { Parallax } from "@/components/atom/parallax";
 import { cn } from "@/lib/utils";
 
 type Star = { x: string; y: string; radius: string; opacity: string; twinkles: boolean };
 
 /** Near stars are bigger, brighter and faster, which gives the sky some depth. */
 const layers = [
-  { stars: createStars(60, 1, 0.55, 0.35), loopSeconds: 420 },
-  { stars: createStars(34, 2, 0.8, 0.55), loopSeconds: 240 },
-  { stars: createStars(12, 3, 1.25, 0.8), loopSeconds: 130 },
+  { stars: createStars(60, 1, 0.55, 0.35), loopSeconds: 420, pixels: 5 },
+  { stars: createStars(34, 2, 0.8, 0.55), loopSeconds: 240, pixels: 13 },
+  { stars: createStars(12, 3, 1.25, 0.8), loopSeconds: 130, pixels: 28 },
 ];
 
 /** The moving night sky behind every page. */
 export function Starfield() {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-nebula">
-      {layers.map(({ stars, loopSeconds }, index) => (
+      {layers.map(({ stars, loopSeconds, pixels }, index) => (
         // Two copies side by side: when the first has left, the loop restarts unseen.
-        <div
-          key={index}
-          className="absolute inset-y-0 left-0 flex w-[200%] motion-safe:animate-drift"
-          style={{ animationDuration: `${loopSeconds}s` }}
-        >
-          <StarLayer stars={stars} />
-          <StarLayer stars={stars} />
-        </div>
+        <Parallax key={index} pixels={pixels} className="absolute inset-0">
+          <div
+            className="flex h-full w-[200%] motion-safe:animate-drift"
+            style={{ animationDuration: `${loopSeconds}s` }}
+          >
+            <StarLayer stars={stars} />
+            <StarLayer stars={stars} />
+          </div>
+        </Parallax>
       ))}
       <div className="absolute top-[12%] left-[70%] hidden h-px w-32 -rotate-30 motion-safe:block">
         <div className="size-full animate-shooting-star bg-linear-to-r from-foreground to-transparent opacity-0" />
