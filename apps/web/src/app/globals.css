@@ -7,6 +7,8 @@
 @theme inline {
   --font-wordmark: var(--font-michroma);
   --animate-twinkle: twinkle 7s ease-in-out infinite;
+  --animate-drift: drift 240s linear infinite;
+  --animate-shooting-star: shooting-star 19s ease-out 6s infinite;
   --animate-orbit: orbit 9s linear infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -89,6 +91,28 @@
 @keyframes twinkle {
   50% {
     opacity: 0.1;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Crosses the sky in about a second, then waits for the rest of the loop. */
+@keyframes shooting-star {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  1% {
+    opacity: 0.8;
+  }
+  6%,
+  100% {
+    opacity: 0;
+    transform: translateX(-26rem);
   }
 }
 

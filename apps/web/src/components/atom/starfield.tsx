@@ -1,23 +1,39 @@
 import { cn } from "@/lib/utils";
 
-const STAR_COUNT = 110;
+type Star = { x: string; y: string; radius: string; opacity: string; twinkles: boolean };
 
-/** The same stars on every visit. Placed by a fixed formula, not at random. */
-const stars = Array.from({ length: STAR_COUNT }, (_, index) => {
-  const size = spread(index, 3);
-  return {
-    x: `${(spread(index, 1) * 100).toFixed(2)}%`,
-    y: `${(spread(index, 2) * 100).toFixed(2)}%`,
-    radius: (0.4 + size ** 6 * 1.1).toFixed(2),
-    opacity: (0.15 + size ** 3 * 0.6).toFixed(2),
-    twinkles: index % 9 === 0,
-  };
-});
+/** Near stars are bigger, brighter and faster, which gives the sky some depth. */
+const layers = [
+  { stars: createStars(60, 1, 0.55, 0.35), loopSeconds: 420 },
+  { stars: createStars(34, 2, 0.8, 0.55), loopSeconds: 240 },
+  { stars: createStars(12, 3, 1.25, 0.8), loopSeconds: 130 },
+];
 
-/** The night sky behind every page. */
+/** The moving night sky behind every page. */
 export function Starfield() {
   return (
-    <svg aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 size-full">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {layers.map(({ stars, loopSeconds }, index) => (
+        // Two copies side by side: when the first has left, the loop restarts unseen.
+        <div
+          key={index}
+          className="absolute inset-y-0 left-0 flex w-[200%] motion-safe:animate-drift"
+          style={{ animationDuration: `${loopSeconds}s` }}
+        >
+          <StarLayer stars={stars} />
+          <StarLayer stars={stars} />
+        </div>
+      ))}
+      <div className="absolute top-[12%] left-[70%] hidden h-px w-32 -rotate-30 motion-safe:block">
+        <div className="size-full animate-shooting-star bg-linear-to-r from-foreground to-transparent opacity-0" />
+      </div>
+    </div>
+  );
+}
+
+function StarLayer({ stars }: { stars: Star[] }) {
+  return (
+    <svg className="h-full w-1/2 fill-foreground">
       {stars.map((star, index) => (
         <circle
           key={index}
@@ -26,7 +42,6 @@ export function Starfield() {
           r={star.radius}
           opacity={star.opacity}
           className={cn(
-            "fill-foreground",
             star.twinkles && "motion-safe:animate-twinkle",
             // Small screens are mostly text, so show only a third of the stars.
             index % 3 !== 0 && "max-sm:hidden",
@@ -36,6 +51,20 @@ export function Starfield() {
       ))}
     </svg>
   );
+}
+
+/** The same stars on every visit. Placed by a fixed formula, not at random. */
+function createStars(count: number, layer: number, radius: number, opacity: number): Star[] {
+  return Array.from({ length: count }, (_, index) => {
+    const size = 0.6 + 0.4 * spread(index, layer * 10 + 3);
+    return {
+      x: `${(spread(index, layer * 10 + 1) * 100).toFixed(2)}%`,
+      y: `${(spread(index, layer * 10 + 2) * 100).toFixed(2)}%`,
+      radius: (radius * size).toFixed(2),
+      opacity: (opacity * size).toFixed(2),
+      twinkles: index % 5 === 0,
+    };
+  });
 }
 
 /** A number from 0 to 1 that looks random but never changes. */
