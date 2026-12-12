@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BlackHole } from "@/components/atom/black-hole";
+import { holdBlackHole } from "@/components/atom/black-hole-renderer";
 import { Logo } from "@/components/atom/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { FLIGHT_MS, flyThrough } from "@/lib/fly-through";
@@ -26,6 +27,7 @@ export function SignInScene() {
   useLayoutEffect(
     () => () => {
       clearTimeout(timer.current);
+      holdBlackHole(false);
       setIsFlying(false);
     },
     [],
@@ -41,6 +43,7 @@ export function SignInScene() {
     // Set first, so the chat opens even if the flight can't be drawn.
     timer.current = setTimeout(() => router.push(chatUrl), FLIGHT_MS);
     setIsFlying(true);
+    holdBlackHole(true);
     const { left, top, width, height } = blackHole.current.getBoundingClientRect();
     flyThrough({ x: left + width / 2, y: top + height / 2 });
   }
@@ -55,13 +58,15 @@ export function SignInScene() {
       <div
         ref={blackHole}
         className={cn(
-          "-my-6 transition-transform duration-1200 ease-[cubic-bezier(0.7,0,0.9,0.5)]",
-          isFlying && "scale-900",
+          "-my-6",
+          // Only the moving disk grows. The pictures behind it fade away.
+          isFlying &&
+            "[&_canvas]:scale-1400 [&_canvas]:transition-[scale] [&_canvas]:duration-1400 [&_canvas]:ease-[cubic-bezier(0.6,0,0.85,0.35)] [&_img]:opacity-0 [&_img]:duration-300",
         )}
       >
         <BlackHole
           sizes="(min-width: 640px) 608px, 130vw"
-          className="w-[130vw] animate-in duration-[5s] ease-out fade-in zoom-in-15 motion-reduce:animate-none sm:w-152"
+          className="w-[130vw] animate-in will-change-[scale,transform,opacity] duration-[5s] ease-in-out fade-in zoom-in-15 motion-reduce:animate-none sm:w-152"
         />
       </div>
       <div className={cn("flex w-full flex-col items-center", textStyle)}>

@@ -3,7 +3,7 @@ import { readSpace } from "@/lib/space";
 /**
  * Draws a moving black hole with the graphics card (WebGL 2).
  *
- * Step 1 runs once: it follows a light ray for every pixel and notes where the
+ * Step 1 runs once, spread over many frames: it follows a light ray for every pixel and notes where the
  * ray meets the glowing disk. Gravity bends the rays, which is why the disk also
  * appears above and below the dark centre.
  * Step 2 runs for every frame: it only looks up those points and moves the
@@ -17,6 +17,7 @@ const WIDTH = 1088;
 const HEIGHT = 612;
 const FRAME_MS = 1000 / 30;
 const LOOP_SECONDS = 1400;
+const ROWS_PER_FRAME = 6;
 
 const vertexShader = `#version 300 es
 void main() {
@@ -188,22 +189,173 @@ void main() {
   color = vec4(rgb, alpha) * fade;
 }`;
 
-/** Starts drawing. Returns how to stop, or null if this device can't do it. */
-export function startBlackHole(canvas: HTMLCanvasElement, onLost: () => void): (() => void) | null {
+type Renderer = {
+  canvas: HTMLCanvasElement;
+  show: (onReady: () => void, onLost: () => void) => void;
+  hide: () => void;
+  release: () => void;
+};
+
+/**
+ * Setting up takes the graphics card a moment, so a black hole that leaves the
+ * page is kept here. The next page shows it again at once, without a hiccup.
+ */
+let spare: Renderer | null = null;
+let isHeld = false;
+
+/** Freezes the disk, so a short, fast animation gets all the power. */
+export function holdBlackHole(value: boolean) {
+  isHeld = value;
+}
+
+/** Puts the moving black hole in `container`. Returns how to take it out again,
+ * or null if this device can't draw it. */
+export function showBlackHole(
+  container: HTMLElement,
+  onReady: () => void,
+  onLost: () => void,
+): (() => void) | null {
+  const renderer = spare ?? createRenderer();
+  spare = null;
+  if (!renderer) return null;
+  let isLost = false;
+  container.append(renderer.canvas);
+  renderer.show(onReady, () => {
+    isLost = true;
+    renderer.canvas.remove();
+    onLost();
+  });
+
+  return () => {
+    renderer.hide();
+    renderer.canvas.remove();
+    if (isLost) return;
+    if (spare) renderer.release();
+    else spare = renderer;
+  };
+}
+
+function createRenderer(): Renderer | null {
+  const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
+  canvas.className = "absolute inset-0 size-full opacity-0 transition-opacity duration-1000";
   const gl = canvas.getContext("webgl2", { antialias: false, depth: false });
   if (!gl) return null;
   const release = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
-
-  const rays = gl.getExtension("EXT_color_buffer_float") && createProgram(gl, raysShader);
-  const disk = rays && createProgram(gl, diskShader);
-  if (!rays || !disk) {
+  if (!gl.getExtension("EXT_color_buffer_float")) {
     release();
     return null;
   }
 
-  // Step 1: where does each light ray meet the disk?
+  const compiling = gl.getExtension("KHR_parallel_shader_compile");
+  const rays = createProgram(gl, raysShader);
+  const disk = createProgram(gl, diskShader);
+  let frame = 0;
+  let isReady = false;
+  let nextRow = 0;
+  let time: WebGLUniformLocation | null = null;
+  let glow: WebGLUniformLocation | null = null;
+  let lastDrawn = performance.now();
+  let clock = lastDrawn / 1000;
+  let energy = 0;
+  let onReady = () => {};
+  let onLost = () => {};
+
+  /** Does a small piece of the setup per frame, so the page never freezes. */
+  function prepare() {
+    if (!gl) return;
+    const isCompiled = (program: WebGLProgram) =>
+      !compiling || gl.getProgramParameter(program, compiling.COMPLETION_STATUS_KHR);
+    if (!isCompiled(rays) || !isCompiled(disk)) return;
+
+    if (nextRow === 0) {
+      if (!gl.getProgramParameter(rays, gl.LINK_STATUS) || !gl.getProgramParameter(disk, gl.LINK_STATUS)) {
+        console.warn("Black hole:", gl.getProgramInfoLog(rays), gl.getProgramInfoLog(disk));
+        handleLost();
+        return;
+      }
+      prepareTextures(gl);
+      gl.useProgram(rays);
+      gl.enable(gl.SCISSOR_TEST);
+    }
+
+    // Step 1: where does each light ray meet the disk? A few rows at a time.
+    gl.scissor(0, nextRow, WIDTH, ROWS_PER_FRAME);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    nextRow += ROWS_PER_FRAME;
+    if (nextRow < HEIGHT) return;
+
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(disk);
+    gl.uniform1i(gl.getUniformLocation(disk, "firstHits"), 0);
+    gl.uniform1i(gl.getUniformLocation(disk, "lastHit"), 1);
+    time = gl.getUniformLocation(disk, "time");
+    glow = gl.getUniformLocation(disk, "glow");
+    isReady = true;
+    reveal();
+  }
+
+  /** Step 2: draw the moving disk. */
+  function draw(now: number) {
+    if (!gl) return;
+    // After a pause, carry on from where it stopped.
+    const seconds = Math.min(Math.max(now - lastDrawn, 0), 100) / 1000;
+    lastDrawn = now;
+    // Change speed and brightness little by little, never in one jump.
+    const space = readSpace(now);
+    energy += (space.energy - energy) * (1 - Math.exp(-seconds / 0.7));
+    clock = (clock + seconds * (1 + 1.8 * energy)) % LOOP_SECONDS;
+    gl.uniform1f(time, clock);
+    gl.uniform1f(glow, 1 + 0.6 * energy + 1.6 * space.flash);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function reveal() {
+    draw(performance.now());
+    canvas.style.opacity = "1";
+    onReady();
+  }
+
+  function loop(now: number) {
+    frame = requestAnimationFrame(loop);
+    if (!isReady) prepare();
+    else if (!isHeld && now - lastDrawn >= FRAME_MS - 2) draw(now);
+  }
+
+  // Only work while it can be seen.
+  const visibility = new IntersectionObserver((entries) => {
+    cancelAnimationFrame(frame);
+    if (entries.at(-1)?.isIntersecting) frame = requestAnimationFrame(loop);
+  });
+
+  function hide() {
+    cancelAnimationFrame(frame);
+    visibility.disconnect();
+  }
+  function handleLost() {
+    hide();
+    if (spare?.canvas === canvas) spare = null;
+    onLost();
+  }
+  canvas.addEventListener("webglcontextlost", handleLost);
+
+  return {
+    canvas,
+    show(ready, lost) {
+      onReady = ready;
+      onLost = lost;
+      if (isReady) reveal();
+      visibility.observe(canvas);
+    },
+    hide,
+    release,
+  };
+}
+
+/** Two pictures of numbers that remember where the light rays end up. */
+function prepareTextures(gl: WebGL2RenderingContext) {
   gl.viewport(0, 0, WIDTH, HEIGHT);
   gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
   for (const unit of [0, 1]) {
@@ -217,72 +369,21 @@ export function startBlackHole(canvas: HTMLCanvasElement, onLost: () => void): (
     gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, texture, 0);
   }
   gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-  gl.useProgram(rays);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-
-  // Step 2: draw the moving disk, only while it can be seen.
-  gl.useProgram(disk);
-  gl.uniform1i(gl.getUniformLocation(disk, "firstHits"), 0);
-  gl.uniform1i(gl.getUniformLocation(disk, "lastHit"), 1);
-  const time = gl.getUniformLocation(disk, "time");
-  const glow = gl.getUniformLocation(disk, "glow");
-  let frame = 0;
-  let lastDrawn = performance.now();
-  let clock = lastDrawn / 1000;
-  let energy = 0;
-
-  const draw = (now: number) => {
-    frame = requestAnimationFrame(draw);
-    if (now - lastDrawn < FRAME_MS - 2) return;
-    // After a pause, carry on from where it stopped.
-    const seconds = Math.min(Math.max(now - lastDrawn, 0), 100) / 1000;
-    lastDrawn = now;
-    // Change speed and brightness little by little, never in one jump.
-    const space = readSpace(now);
-    energy += (space.energy - energy) * (1 - Math.exp(-seconds / 0.7));
-    clock = (clock + seconds * (1 + 1.8 * energy)) % LOOP_SECONDS;
-    gl.uniform1f(time, clock);
-    gl.uniform1f(glow, 1 + 0.6 * energy + 1.6 * space.flash);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
-  const visibility = new IntersectionObserver(([entry]) => {
-    cancelAnimationFrame(frame);
-    if (entry.isIntersecting) frame = requestAnimationFrame(draw);
-  });
-  visibility.observe(canvas);
-
-  const stop = () => {
-    cancelAnimationFrame(frame);
-    visibility.disconnect();
-    canvas.removeEventListener("webglcontextlost", handleLost);
-  };
-  const handleLost = () => {
-    stop();
-    onLost();
-  };
-  canvas.addEventListener("webglcontextlost", handleLost);
-
-  return () => {
-    stop();
-    release();
-  };
 }
 
-function createProgram(gl: WebGL2RenderingContext, fragmentShader: string): WebGLProgram | null {
+/** Starts compiling. It finishes in the background. */
+function createProgram(gl: WebGL2RenderingContext, fragmentShader: string): WebGLProgram {
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertexShader],
     [gl.FRAGMENT_SHADER, fragmentShader],
   ] as const) {
     const shader = gl.createShader(type);
-    if (!shader) return null;
+    if (!shader) continue;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
-    const problem = gl.getShaderInfoLog(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.warn("Black hole:", problem);
   }
   gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+  return program;
 }

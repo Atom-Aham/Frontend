@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { startBlackHole } from "@/components/atom/black-hole-renderer";
+import { showBlackHole } from "@/components/atom/black-hole-renderer";
 import { cn } from "@/lib/utils";
+import glow from "../../../public/black-hole-glow.webp";
 import picture from "../../../public/black-hole.webp";
 
 /**
@@ -22,19 +23,12 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
     function turnOff() {
       stop?.();
       stop = null;
-      container.current?.querySelector("canvas")?.remove();
       setMoving(false);
     }
     function update() {
       turnOff();
       if (reducedMotion.matches || !container.current) return;
-      // A stopped canvas can't be started again, so make a new one each time.
-      const canvas = document.createElement("canvas");
-      canvas.className = "absolute inset-0 size-full animate-in fade-in duration-1000";
-      stop = startBlackHole(canvas, turnOff);
-      if (!stop) return;
-      container.current.append(canvas);
-      setMoving(true);
+      stop = showBlackHole(container.current, () => setMoving(true), turnOff);
     }
 
     update();
@@ -51,14 +45,28 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
       aria-hidden="true"
       className={cn("pointer-events-none relative max-w-none select-none", className)}
     >
-      {/* Behind the moving disk, the same picture blurred becomes its glow. */}
+      {/* A picture that is already blurred. Blurring it live makes zooming stutter. */}
+      <Image
+        src={glow}
+        alt=""
+        unoptimized
+        loading="eager"
+        draggable={false}
+        className={cn(
+          "absolute inset-0 size-full transition-opacity duration-1000",
+          moving ? "opacity-45" : "opacity-0",
+        )}
+      />
       <Image
         src={picture}
         alt=""
         sizes={sizes}
         loading="eager"
         draggable={false}
-        className={cn("h-auto w-full transition-[opacity,filter] duration-1000", moving ? "opacity-45 blur-xl" : "motion-safe:animate-glow")}
+        className={cn(
+          "h-auto w-full transition-opacity duration-1000",
+          moving ? "opacity-0" : "[animation-delay:4s] motion-safe:animate-glow",
+        )}
       />
     </div>
   );
