@@ -5,13 +5,18 @@
 const replies: { keywords: RegExp; text: string }[] = [
   {
     keywords: /\b(online|remote|virtual|zoom)\b/i,
-    text: `Got it, so the plan changes to online. Here's what that means:
+    text: `Got it, the workshop is online now. I'm updating the work:
 
 Keep: the goal, the group size and the agenda topics.
-Change: the schedule, because long video calls are tiring. Shorter sessions would work better.
-Stop: the venue search, since you don't need a room any more.
+Change: the agenda, so it suits video calls.
+Stop: anything that's only needed for meeting in person.
 
-Should I update the plan this way?`,
+You can watch the tasks change in the Work tab.`,
+  },
+  {
+    keywords:
+      /\b(allerg\w*|diets?|vegetarians?|vegan|halal|gluten|nuts?|food|lunch|nobody|no one|none)\b/i,
+    text: "Thanks, that helps. I'll plan lunch around that.",
   },
   {
     keywords: /\b(hi|hello|hey)\b/i,

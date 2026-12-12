@@ -7,15 +7,22 @@ import { Button } from "@/components/ui/button";
 import { sendMessage } from "@/lib/api/messages";
 import { cn } from "@/lib/utils";
 
+/** Something a task needs to know before it can go on. */
+export type Question = { id: string; title: string; text: string };
+
 /** New messages live in memory only, so refreshing the page clears them. */
 export function ChatPanel({
   conversationId,
   title,
   messages: savedMessages,
+  questions,
+  onUserMessage,
 }: {
   conversationId: string;
   title: string;
   messages: Message[];
+  questions: Question[];
+  onUserMessage: (text: string) => void;
 }) {
   const [messages, setMessages] = useState(savedMessages);
   const [replying, setReplying] = useState(false);
@@ -24,6 +31,7 @@ export function ChatPanel({
   const controller = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const end = useRef<HTMLDivElement>(null);
+  const messageBox = useRef<HTMLTextAreaElement>(null);
 
   // Stop the reply when the user leaves the page.
   useEffect(() => () => controller.current?.abort(), []);
@@ -34,6 +42,14 @@ export function ChatPanel({
   useEffect(() => {
     if (hasNewMessages) end.current?.scrollIntoView({ block: "nearest" });
   }, [hasNewMessages, messages, failedText]);
+
+  // Show a new question, but only scroll the chat itself. On a phone the whole
+  // page scrolls, and it shouldn't jump while the user is reading the tasks.
+  const questionCount = questions.length;
+  useEffect(() => {
+    const chat = end.current?.parentElement;
+    if (questionCount > 0 && chat) chat.scrollTop = chat.scrollHeight;
+  }, [questionCount]);
 
   function createMessage(role: Message["role"], text: string): Message {
     return {
@@ -48,6 +64,7 @@ export function ChatPanel({
   function send(text: string) {
     const question = createMessage("user", text);
     setMessages((current) => [...current, question]);
+    onUserMessage(text);
     void getReply(text);
   }
 
@@ -119,6 +136,23 @@ export function ChatPanel({
         {replying && (
           <p className="mx-auto mt-3 max-w-2xl text-xs text-muted-foreground">ATOM is typing…</p>
         )}
+        {questions.map((question) => (
+          <section
+            key={question.id}
+            aria-label="ATOM needs your answer"
+            className="mx-auto mt-6 max-w-2xl rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm"
+          >
+            <p className="text-xs text-muted-foreground">Needs your answer for: {question.title}</p>
+            <p className="mt-1 font-medium">{question.text}</p>
+            <Button
+              variant="outline"
+              className="mt-3 h-11 lg:h-9"
+              onClick={() => messageBox.current?.focus()}
+            >
+              Answer
+            </Button>
+          </section>
+        ))}
         {failedText !== null && (
           <div
             role="alert"
@@ -138,7 +172,12 @@ export function ChatPanel({
         {replying ? "ATOM is typing" : lastMessage?.role === "atom" && hasNewMessages ? lastMessage.text : ""}
       </p>
 
-      <Composer replying={replying} onSend={send} onStop={() => controller.current?.abort()} />
+      <Composer
+        textareaRef={messageBox}
+        replying={replying}
+        onSend={send}
+        onStop={() => controller.current?.abort()}
+      />
     </section>
   );
 }

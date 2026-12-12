@@ -1,19 +1,22 @@
-import type { Finding, Plan, Task, TaskStatus, Understanding } from "@atom/contracts";
+"use client";
+
+import { useState } from "react";
+import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Activity, ConversationState } from "@/lib/events/reducer";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type BadgeVariant = React.ComponentProps<typeof Badge>["variant"];
-
-const taskStatus: Record<TaskStatus, { label: string; variant: BadgeVariant }> = {
-  queued: { label: "Waiting", variant: "outline" },
-  running: { label: "Working", variant: "default" },
-  done: { label: "Done", variant: "secondary" },
-  failed: { label: "Failed", variant: "destructive" },
-  cancelled: { label: "Stopped", variant: "outline" },
-  needs_input: { label: "Needs your answer", variant: "destructive" },
-};
+/** The order the groups appear in: what needs the user comes first. */
+const taskGroups: { status: TaskStatus; title: string }[] = [
+  { status: "needs_input", title: "Needs your input" },
+  { status: "running", title: "Running" },
+  { status: "queued", title: "Waiting" },
+  { status: "done", title: "Done" },
+  { status: "failed", title: "Failed" },
+  { status: "cancelled", title: "Cancelled" },
+];
 
 const validityLabel: Record<Finding["validity"], string> = {
   current: "Up to date",
@@ -27,34 +30,57 @@ const assumptionLabel: Record<Understanding["assumptions"][number]["status"], st
   rejected: "No longer true",
 };
 
+type Tab = "work" | "findings" | "understood";
+
 export function DetailsPanel({
-  plans,
-  tasks,
-  findings,
+  state,
   understanding,
+  children,
 }: {
-  plans: Plan[];
-  tasks: Task[];
-  findings: Finding[];
+  state: ConversationState;
   understanding: Understanding | null;
+  /** Shown above the tabs. */
+  children?: React.ReactNode;
 }) {
+  const [tab, setTab] = useState<Tab>("work");
+  // How many updates each tab had when the user last looked at it.
+  const [viewed, setViewed] = useState({ work: 0, findings: 0 });
+
+  function changeTab(next: Tab) {
+    if (tab !== "understood") setViewed({ ...viewed, [tab]: state.updates[tab] });
+    setTab(next);
+  }
+
+  const newCount = (name: "work" | "findings") =>
+    tab === name ? 0 : state.updates[name] - viewed[name];
+
   return (
     <aside
       id="details"
       aria-label="ATOM's work"
       className="min-w-0 border-t p-4 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
     >
-      <Tabs defaultValue="work" className="gap-4">
+      {children}
+      <p role="status" className="sr-only">
+        {state.activity[0]?.text}
+      </p>
+      <Tabs value={tab} onValueChange={(value) => changeTab(value as Tab)} className="gap-4">
         <TabsList className="w-full group-data-horizontal/tabs:h-11 lg:group-data-horizontal/tabs:h-9">
-          <TabsTrigger value="work">Work</TabsTrigger>
-          <TabsTrigger value="findings">Findings</TabsTrigger>
+          <TabsTrigger value="work">
+            Work
+            <NewCount count={newCount("work")} />
+          </TabsTrigger>
+          <TabsTrigger value="findings">
+            Findings
+            <NewCount count={newCount("findings")} />
+          </TabsTrigger>
           <TabsTrigger value="understood">Understood</TabsTrigger>
         </TabsList>
         <TabsContent value="work">
-          <WorkTab plans={plans} tasks={tasks} />
+          <WorkTab state={state} />
         </TabsContent>
         <TabsContent value="findings">
-          <FindingsTab findings={findings} />
+          <FindingsTab findings={state.findings} />
         </TabsContent>
         <TabsContent value="understood">
           <UnderstoodTab understanding={understanding} />
@@ -64,62 +90,74 @@ export function DetailsPanel({
   );
 }
 
-function WorkTab({ plans, tasks }: { plans: Plan[]; tasks: Task[] }) {
-  if (tasks.length === 0) return <Empty>Tasks will show up here once ATOM starts working.</Empty>;
-
-  const oldPlanIds = new Set(
-    plans.filter((plan) => plan.status === "superseded").map((plan) => plan.id),
+function NewCount({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="min-w-5 rounded-full bg-primary px-1.5 text-xs leading-5 text-primary-foreground tabular-nums">
+      {count}
+      <span className="sr-only"> new</span>
+    </span>
   );
-  const currentTasks = tasks.filter((task) => !oldPlanIds.has(task.plan_id));
-  const oldTasks = tasks.filter((task) => oldPlanIds.has(task.plan_id));
+}
+
+function WorkTab({ state }: { state: ConversationState }) {
+  if (state.tasks.length === 0) {
+    return <Empty>Tasks will show up here once ATOM starts working.</Empty>;
+  }
 
   return (
     <div className="space-y-6">
-      <TaskGroup title="Current plan" tasks={currentTasks} allTasks={tasks} />
-      {oldTasks.length > 0 && (
-        <TaskGroup title="From the old plan" tasks={oldTasks} allTasks={tasks} muted />
-      )}
+      {taskGroups.map(({ status, title }) => {
+        const tasks = state.tasks.filter((task) => task.status === status);
+        if (tasks.length === 0) return null;
+        return (
+          <section key={status}>
+            <SectionTitle>
+              {title}{" "}
+              <span className="font-normal text-muted-foreground tabular-nums">{tasks.length}</span>
+            </SectionTitle>
+            <ul className="divide-y border-y">
+              {tasks.map((task) => (
+                <TaskRow key={task.id} task={task} note={state.notes[task.id]} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      <ActivityFeed activity={state.activity} />
     </div>
   );
 }
 
-function TaskGroup({
-  title,
-  tasks,
-  allTasks,
-  muted = false,
-}: {
-  title: string;
-  tasks: Task[];
-  allTasks: Task[];
-  muted?: boolean;
-}) {
+function TaskRow({ task, note }: { task: Task; note: string | undefined }) {
+  return (
+    <li className="py-3">
+      <h3 className={cn("font-medium", task.status === "cancelled" && "text-muted-foreground")}>
+        {task.title}
+      </h3>
+      <p className="mt-0.5 text-muted-foreground">{task.instructions}</p>
+      {note && (
+        <p className={cn("mt-1", task.status === "failed" && "text-destructive")}>{note}</p>
+      )}
+    </li>
+  );
+}
+
+function ActivityFeed({ activity }: { activity: Activity[] }) {
+  if (activity.length === 0) return null;
   return (
     <section>
-      <SectionTitle>{title}</SectionTitle>
-      <ul className="divide-y">
-        {tasks.map((task) => {
-          const waitingFor = allTasks.filter(
-            (other) => task.depends_on.includes(other.id) && other.status !== "done",
-          );
-          return (
-            <li key={task.id} className="py-3">
-              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                <h3 className={cn("font-medium", muted && "text-muted-foreground")}>{task.title}</h3>
-                <Badge variant={taskStatus[task.status].variant}>
-                  {taskStatus[task.status].label}
-                </Badge>
-              </div>
-              <p className="mt-1 text-muted-foreground">{task.instructions}</p>
-              {waitingFor.length > 0 && (
-                <p className="mt-1 text-muted-foreground">
-                  Starts after: {waitingFor.map((other) => other.title).join(", ")}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <SectionTitle>Activity</SectionTitle>
+      <ol className="space-y-2 text-xs text-muted-foreground">
+        {activity.map((item) => (
+          <li key={item.id} className="flex gap-3">
+            <time dateTime={item.created_at} className="shrink-0 tabular-nums">
+              {new Date(item.created_at).toLocaleTimeString("en-GB")}
+            </time>
+            <span>{item.text}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -167,6 +205,9 @@ function UnderstoodTab({ understanding }: { understanding: Understanding | null 
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">
+        This tab doesn&apos;t update live yet. It shows the plan from the start.
+      </p>
       <section>
         <SectionTitle>Goal</SectionTitle>
         <p>{understanding.goal}</p>

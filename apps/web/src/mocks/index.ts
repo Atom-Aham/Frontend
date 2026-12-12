@@ -4,7 +4,6 @@
  */
 import type {
   Conversation,
-  Event,
   Finding,
   Message,
   Plan,
@@ -20,7 +19,6 @@ export type ConversationDetail = {
   plans: Plan[];
   tasks: Task[];
   findings: Finding[];
-  events: Event[];
 };
 
 /** The "New conversation" button opens this empty one. Nothing is saved yet. */
@@ -38,7 +36,6 @@ const emptyConversation: ConversationDetail = {
   plans: [],
   tasks: [],
   findings: [],
-  events: [],
 };
 
 export function listConversations(): Conversation[] {
