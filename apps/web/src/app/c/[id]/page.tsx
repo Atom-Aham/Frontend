@@ -22,7 +22,12 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
   return (
     <main className="flex flex-1 flex-col lg:grid lg:h-dvh lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
       <ConversationSidebar conversations={listConversations()} activeId={id} />
-      <ChatPanel title={detail.conversation.title} messages={detail.messages} />
+      <ChatPanel
+        key={id}
+        conversationId={id}
+        title={detail.conversation.title}
+        messages={detail.messages}
+      />
       <DetailsPanel
         plans={detail.plans}
         tasks={detail.tasks}

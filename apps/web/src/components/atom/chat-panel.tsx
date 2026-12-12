@@ -1,10 +1,91 @@
-import { ArrowUp } from "lucide-react";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import type { Message } from "@atom/contracts";
+import { Composer } from "@/components/atom/composer";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { sendMessage } from "@/lib/api/messages";
 import { cn } from "@/lib/utils";
 
-export function ChatPanel({ title, messages }: { title: string; messages: Message[] }) {
+/** New messages live in memory only, so refreshing the page clears them. */
+export function ChatPanel({
+  conversationId,
+  title,
+  messages: savedMessages,
+}: {
+  conversationId: string;
+  title: string;
+  messages: Message[];
+}) {
+  const [messages, setMessages] = useState(savedMessages);
+  const [replying, setReplying] = useState(false);
+  /** Text of the message that got no reply, so "Try again" can resend it. */
+  const [failedText, setFailedText] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const nextId = useRef(1);
+  const end = useRef<HTMLDivElement>(null);
+
+  // Stop the reply when the user leaves the page.
+  useEffect(() => () => controller.current?.abort(), []);
+
+  // Keep new messages in view, but leave the page alone when it first opens.
+  const lastMessage = messages.at(-1);
+  const hasNewMessages = messages.length > savedMessages.length;
+  useEffect(() => {
+    if (hasNewMessages) end.current?.scrollIntoView({ block: "nearest" });
+  }, [hasNewMessages, messages, failedText]);
+
+  function createMessage(role: Message["role"], text: string): Message {
+    return {
+      id: `local-${nextId.current++}`,
+      conversation_id: conversationId,
+      role,
+      text,
+      created_at: new Date().toISOString(),
+    };
+  }
+
+  function send(text: string) {
+    const question = createMessage("user", text);
+    setMessages((current) => [...current, question]);
+    void getReply(text);
+  }
+
+  async function getReply(text: string) {
+    const reply = createMessage("atom", "");
+    const abort = new AbortController();
+    controller.current = abort;
+    setFailedText(null);
+    setReplying(true);
+    setMessages((current) => [...current, reply]);
+
+    try {
+      await sendMessage(
+        conversationId,
+        text,
+        (chunk) =>
+          setMessages((current) =>
+            current.map((message) =>
+              message.id === reply.id ? { ...message, text: message.text + chunk } : message,
+            ),
+          ),
+        abort.signal,
+      );
+    } catch {
+      if (!abort.signal.aborted) {
+        // Drop the half-finished reply. "Try again" asks for a whole new one.
+        setMessages((current) => current.filter((message) => message.id !== reply.id));
+        setFailedText(text);
+      }
+    }
+
+    // Stopped before the first word: leave no empty bubble behind.
+    setMessages((current) =>
+      current.filter((message) => message.id !== reply.id || message.text !== ""),
+    );
+    setReplying(false);
+  }
+
   return (
     <section aria-label="Chat" className="flex min-w-0 flex-col lg:min-h-0">
       <header className="flex items-center justify-between gap-4 border-b px-4 py-3 lg:px-6">
@@ -27,14 +108,37 @@ export function ChatPanel({ title, messages }: { title: string; messages: Messag
           </div>
         ) : (
           <ol className="mx-auto max-w-2xl space-y-6">
-            {messages.map((message) => (
-              <ChatMessage key={message.id} message={message} />
-            ))}
+            {/* A reply starts empty. "ATOM is typing" stands in until the first word. */}
+            {messages
+              .filter((message) => message.text !== "")
+              .map((message) => (
+                <ChatMessage key={message.id} message={message} />
+              ))}
           </ol>
         )}
+        {replying && (
+          <p className="mx-auto mt-3 max-w-2xl text-xs text-muted-foreground">ATOM is typing…</p>
+        )}
+        {failedText !== null && (
+          <div
+            role="alert"
+            className="mx-auto mt-6 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 px-4 py-3 text-sm"
+          >
+            <p>ATOM couldn&apos;t reply. Check your connection and try again.</p>
+            <Button variant="outline" className="h-11 lg:h-9" onClick={() => getReply(failedText)}>
+              Try again
+            </Button>
+          </div>
+        )}
+        <div ref={end} className="h-px" />
       </div>
 
-      <Composer />
+      {/* Read out once, when the reply is complete, instead of word by word. */}
+      <p role="status" className="sr-only">
+        {replying ? "ATOM is typing" : lastMessage?.role === "atom" && hasNewMessages ? lastMessage.text : ""}
+      </p>
+
+      <Composer replying={replying} onSend={send} onStop={() => controller.current?.abort()} />
     </section>
   );
 }
@@ -46,37 +150,12 @@ function ChatMessage({ message }: { message: Message }) {
       <span className="mb-1 text-xs text-muted-foreground">{fromUser ? "You" : "ATOM"}</span>
       <p
         className={cn(
-          "text-[0.9375rem] leading-relaxed whitespace-pre-line",
+          "text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-line",
           fromUser && "max-w-[85%] rounded-2xl bg-muted px-4 py-2.5",
         )}
       >
         {message.text}
       </p>
     </li>
-  );
-}
-
-/** Looks only for now: sending is switched off until the backend is connected. */
-function Composer() {
-  return (
-    <div className="border-t px-4 py-3 lg:px-6">
-      <div className="mx-auto max-w-2xl">
-        <div className="flex items-end gap-2">
-          <Textarea
-            aria-label="Message ATOM"
-            aria-describedby="composer-note"
-            placeholder="Message ATOM"
-            rows={1}
-            className="max-h-40 min-h-11 resize-none py-2.5"
-          />
-          <Button disabled aria-label="Send message" className="size-11">
-            <ArrowUp aria-hidden="true" />
-          </Button>
-        </div>
-        <p id="composer-note" className="mt-2 text-xs text-muted-foreground">
-          This is a preview. Sending messages isn&apos;t connected yet.
-        </p>
-      </div>
-    </div>
   );
 }
