@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowUp, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
 import { AddMenu } from "@/components/atom/add-menu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useDictation } from "@/lib/use-dictation";
 import { cn } from "@/lib/utils";
 
 export function Composer({
@@ -29,16 +30,36 @@ export function Composer({
 }) {
   const noteId = useId();
   const [files, setFiles] = useState<File[]>([]);
+  const voice = useDictation();
   const text = draft.trim();
+
+  /** Adds what the user says after what they already typed. */
+  function toggleVoice() {
+    if (voice.isListening) voice.stop();
+    else voice.start((heard) => onDraftChange([text, heard].filter(Boolean).join(" ")));
+    textareaRef.current?.focus();
+  }
 
   function submit() {
     if (!text || replying) return;
+    voice.cancel();
     onSend(
       text,
       files.map((file) => file.name),
     );
     onDraftChange("");
     setFiles([]);
+  }
+
+  let placeholder = "Message ATOM";
+  let note = "This is a preview. Replies are pretend, and new messages aren't saved.";
+  if (files.length > 0) {
+    placeholder = "What should ATOM do with this?";
+    note = "This is a preview. Your files stay on your device, and ATOM can't read them yet.";
+  }
+  if (voice.isListening) {
+    placeholder = "Listening…";
+    note = "Listening. Your browser's speech service turns your voice into text.";
   }
 
   return (
@@ -81,17 +102,25 @@ export function Composer({
             <AddMenu
               messageBox={textareaRef}
               onAddFiles={(added) => setFiles((current) => [...current, ...added])}
-              onStartMessage={(start) => onDraftChange(text ? `${text}\n${start}` : start)}
+              onStartMessage={(start) => {
+                voice.cancel();
+                onDraftChange(text ? `${text}\n${start}` : start);
+              }}
             />
             <Textarea
               ref={textareaRef}
               aria-label="Message ATOM"
               aria-describedby={noteId}
-              placeholder={files.length > 0 ? "What should ATOM do with this?" : "Message ATOM"}
+              placeholder={placeholder}
               rows={1}
               value={draft}
-              onChange={(event) => onDraftChange(event.target.value)}
+              onChange={(event) => {
+                // Typing takes over from speaking.
+                voice.cancel();
+                onDraftChange(event.target.value);
+              }}
               onKeyDown={(event) => {
+                if (event.key === "Escape") voice.stop();
                 // Enter sends, Shift+Enter adds a line. isComposing covers typing
                 // in languages where Enter picks a word.
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -101,6 +130,19 @@ export function Composer({
               }}
               className="max-h-40 min-h-11 resize-none border-0 bg-transparent px-1 py-2.5 focus-visible:ring-0 dark:bg-transparent"
             />
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={voice.isListening ? "Stop listening" : "Speak your message"}
+              className={cn(
+                "size-11 shrink-0 rounded-xl text-muted-foreground transition-colors duration-300 hover:text-foreground",
+                voice.isListening &&
+                  "bg-primary/15 text-primary shadow-[0_0_18px_-2px_var(--primary)] hover:bg-primary/25 hover:text-primary",
+              )}
+              onClick={toggleVoice}
+            >
+              {voice.isListening ? <SoundBars /> : <Mic aria-hidden="true" />}
+            </Button>
             {replying ? (
               <Button
                 key="stop"
@@ -125,12 +167,32 @@ export function Composer({
             )}
           </div>
         </div>
+        {voice.problem && (
+          <p role="alert" className={cn("mt-2 text-sm text-primary", isCentred && "text-center")}>
+            {voice.problem}
+          </p>
+        )}
         <p id={noteId} className={cn("mt-2 text-xs text-muted-foreground", isCentred && "text-center")}>
-          {files.length > 0
-            ? "This is a preview. Your files stay on your device, and ATOM can't read them yet."
-            : "This is a preview. Replies are pretend, and new messages aren't saved."}
+          {note}
         </p>
       </div>
     </form>
+  );
+}
+
+const barDelays = [0, 0.25, 0.5, 0.15];
+
+/** Bars that gently move while ATOM listens. */
+function SoundBars() {
+  return (
+    <span aria-hidden="true" className="flex h-4 items-center gap-0.5">
+      {barDelays.map((delay) => (
+        <span
+          key={delay}
+          className="h-full w-0.5 scale-y-50 rounded-full bg-current motion-safe:animate-sound"
+          style={{ animationDelay: `-${delay}s` }}
+        />
+      ))}
+    </span>
   );
 }
