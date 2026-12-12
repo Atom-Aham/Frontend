@@ -30,7 +30,7 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
       if (reducedMotion.matches || !container.current) return;
       // A stopped canvas can't be started again, so make a new one each time.
       const canvas = document.createElement("canvas");
-      canvas.className = "absolute inset-0 size-full";
+      canvas.className = "absolute inset-0 size-full animate-in fade-in duration-1000";
       stop = startBlackHole(canvas, turnOff);
       if (!stop) return;
       container.current.append(canvas);
@@ -58,7 +58,7 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
         sizes={sizes}
         loading="eager"
         draggable={false}
-        className={cn("h-auto w-full", moving ? "opacity-45 blur-xl" : "motion-safe:animate-glow")}
+        className={cn("h-auto w-full transition-[opacity,filter] duration-1000", moving ? "opacity-45 blur-xl" : "motion-safe:animate-glow")}
       />
     </div>
   );

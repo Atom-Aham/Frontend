@@ -40,7 +40,7 @@ function LiveConversation({
 }) {
   const { conversation } = detail;
   const detailsId = useId();
-  const state = useConversationEvents(conversation.id, detail.tasks, detail.findings);
+  const state = useConversationEvents(detail);
   const questions = state.tasks
     .filter((task) => task.status === "needs_input")
     .map((task) => ({ id: task.id, title: task.title, text: state.notes[task.id] ?? "" }));
@@ -55,7 +55,7 @@ function LiveConversation({
         detailsId={detailsId}
         onUserMessage={(text) => mockEventSource.handleUserMessage(text)}
       />
-      <DetailsPanel id={detailsId} state={state} understanding={detail.understanding}>
+      <DetailsPanel id={detailsId} state={state}>
         {isDevelopment && detail.tasks.length > 0 && <DemoControls onRestart={onRestart} />}
       </DetailsPanel>
     </>

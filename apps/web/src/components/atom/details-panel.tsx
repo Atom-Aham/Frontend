@@ -30,44 +30,45 @@ const assumptionLabel: Record<Understanding["assumptions"][number]["status"], st
   rejected: "No longer true",
 };
 
-type Tab = "work" | "findings" | "understood";
+type Tab = keyof ConversationState["updates"];
+
+/** On large screens only this part scrolls, so the tabs stay in reach. */
+const tabContentStyle =
+  "animate-in fade-in duration-300 motion-reduce:animate-none lg:-mr-4 lg:min-h-0 lg:overflow-y-auto lg:pr-4";
 
 export function DetailsPanel({
   id,
   state,
-  understanding,
   children,
 }: {
   id: string;
   state: ConversationState;
-  understanding: Understanding | null;
-  /** Shown above the tabs. */
+  /** Shown below the tabs. */
   children?: React.ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("work");
   // How many updates each tab had when the user last looked at it.
-  const [viewed, setViewed] = useState({ work: 0, findings: 0 });
+  const [viewed, setViewed] = useState({ work: 0, findings: 0, understood: 0 });
 
   function changeTab(next: Tab) {
-    if (tab !== "understood") setViewed({ ...viewed, [tab]: state.updates[tab] });
+    setViewed({ ...viewed, [tab]: state.updates[tab] });
     setTab(next);
   }
 
-  const newCount = (name: "work" | "findings") =>
+  const newCount = (name: Tab) =>
     tab === name ? 0 : state.updates[name] - viewed[name];
 
   return (
     <aside
       id={id}
       aria-label="ATOM's work"
-      className="min-w-0 border-t bg-sidebar p-4 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+      className="min-w-0 border-t bg-sidebar p-4 max-lg:edge-fade-x lg:flex lg:min-h-0 lg:flex-col lg:border-t-0 lg:border-l lg:edge-fade-y"
     >
-      {children}
       <p role="status" className="sr-only">
         {state.activity[0]?.text}
       </p>
-      <Tabs value={tab} onValueChange={(value) => changeTab(value as Tab)} className="gap-4">
-        <TabsList className="w-full group-data-horizontal/tabs:h-11 lg:group-data-horizontal/tabs:h-9">
+      <Tabs value={tab} onValueChange={(value) => changeTab(value as Tab)} className="gap-4 lg:min-h-0 lg:flex-1">
+        <TabsList className="w-full shrink-0 bg-foreground/6 group-data-horizontal/tabs:h-13 lg:group-data-horizontal/tabs:h-9">
           <TabsTrigger value="work">
             Work
             <NewCount count={newCount("work")} />
@@ -76,18 +77,22 @@ export function DetailsPanel({
             Findings
             <NewCount count={newCount("findings")} />
           </TabsTrigger>
-          <TabsTrigger value="understood">Understood</TabsTrigger>
+          <TabsTrigger value="understood">
+            Understood
+            <NewCount count={newCount("understood")} />
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="work">
+        <TabsContent value="work" className={tabContentStyle}>
           <WorkTab state={state} />
         </TabsContent>
-        <TabsContent value="findings">
+        <TabsContent value="findings" className={tabContentStyle}>
           <FindingsTab findings={state.findings} />
         </TabsContent>
-        <TabsContent value="understood">
-          <UnderstoodTab understanding={understanding} />
+        <TabsContent value="understood" className={tabContentStyle}>
+          <UnderstoodTab understanding={state.understanding} />
         </TabsContent>
       </Tabs>
+      {children}
     </aside>
   );
 }
@@ -211,9 +216,6 @@ function UnderstoodTab({ understanding }: { understanding: Understanding | null 
 
   return (
     <div className="space-y-6">
-      <p className="text-xs text-muted-foreground">
-        This tab doesn&apos;t update live yet. It shows the plan from the start.
-      </p>
       <section>
         <SectionTitle>Goal</SectionTitle>
         <p>{understanding.goal}</p>

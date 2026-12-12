@@ -1,26 +1,32 @@
-import type { Event, Finding, Task, TaskStatus } from "@atom/contracts";
+import type { Event, Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
 
 export type Activity = { id: string; text: string; created_at: string };
 
 export type ConversationState = {
   tasks: Task[];
   findings: Finding[];
+  understanding: Understanding | null;
   /** The newest progress note, question or failure reason, by task id. */
   notes: Record<string, string>;
   /** Newest first. */
   activity: Activity[];
   /** How many updates of each kind have arrived, for the "new" counts. */
-  updates: { work: number; findings: number };
+  updates: { work: number; findings: number; understood: number };
   seenEventIds: string[];
 };
 
-export function createState(tasks: Task[], findings: Finding[]): ConversationState {
+export function createState(
+  tasks: Task[],
+  findings: Finding[],
+  understanding: Understanding | null,
+): ConversationState {
   return {
     tasks,
     findings,
+    understanding,
     notes: {},
     activity: [],
-    updates: { work: 0, findings: 0 },
+    updates: { work: 0, findings: 0, understood: 0 },
     seenEventIds: [],
   };
 }
@@ -52,6 +58,13 @@ export function applyEvent(state: ConversationState, event: Event): Conversation
       const { task_id, reason } = event.payload;
       return updateTask(next, event, task_id, "failed", reason, `Failed. ${reason}`);
     }
+    case "understanding.updated":
+      return {
+        ...next,
+        understanding: event.payload.understanding,
+        activity: [toActivity(event, event.payload.change), ...next.activity],
+        updates: { ...next.updates, understood: next.updates.understood + 1 },
+      };
     case "finding.created": {
       const { finding } = event.payload;
       const isKnown = next.findings.some((known) => known.id === finding.id);
