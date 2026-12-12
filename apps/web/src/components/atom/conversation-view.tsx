@@ -7,6 +7,7 @@ import { DetailsPanel } from "@/components/atom/details-panel";
 import { mockEventSource } from "@/lib/events/mock-event-source";
 import { useConversationEvents } from "@/lib/events/use-conversation-events";
 import { NEW_CONVERSATION_ID, type ConversationDetail } from "@/mocks";
+import { storyScripts } from "@/mocks/stories";
 
 const isDevelopment = process.env.NODE_ENV === "development";
 
@@ -39,6 +40,7 @@ function LiveConversation({
   onRestart: () => void;
 }) {
   const { conversation } = detail;
+  const script = storyScripts.get(conversation.id);
   const detailsId = useId();
   const state = useConversationEvents(detail);
   const questions = state.tasks
@@ -56,7 +58,11 @@ function LiveConversation({
         onUserMessage={(text) => mockEventSource.handleUserMessage(text)}
       />
       <DetailsPanel id={detailsId} state={state}>
-        {isDevelopment && detail.tasks.length > 0 && <DemoControls onRestart={onRestart} />}
+        {isDevelopment && script && (
+          <DemoControls onRestart={onRestart}>
+            {script.planChange && <p>To change the plan, send: {script.planChange.example}</p>}
+          </DemoControls>
+        )}
       </DetailsPanel>
     </>
   );

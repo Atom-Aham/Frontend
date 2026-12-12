@@ -1,6 +1,7 @@
 import type { Event, Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
+import type { ConversationDetail } from "@/mocks";
 
-export type Activity = { id: string; text: string; created_at: string };
+export type Activity = { id: string; text: string; created_at: string; isLive: boolean };
 
 export type ConversationState = {
   tasks: Task[];
@@ -15,19 +16,22 @@ export type ConversationState = {
   seenEventIds: string[];
 };
 
-export function createState(
-  tasks: Task[],
-  findings: Finding[],
-  understanding: Understanding | null,
-): ConversationState {
-  return {
-    tasks,
-    findings,
-    understanding,
+export function createState(detail: ConversationDetail): ConversationState {
+  const updates = { work: 0, findings: 0, understood: 0 };
+  const saved = detail.history.reduce<ConversationState>(applyEvent, {
+    tasks: detail.tasks,
+    findings: detail.findings,
+    understanding: detail.understanding,
     notes: {},
     activity: [],
-    updates: { work: 0, findings: 0, understood: 0 },
+    updates,
     seenEventIds: [],
+  });
+  // Saved updates aren't news, so they don't count as "new".
+  return {
+    ...saved,
+    updates,
+    activity: saved.activity.map((item) => ({ ...item, isLive: false })),
   };
 }
 
@@ -107,5 +111,5 @@ function updateTask(
 }
 
 function toActivity(event: Event, text: string): Activity {
-  return { id: event.id, text, created_at: event.created_at };
+  return { id: event.id, text, created_at: event.created_at, isLive: true };
 }

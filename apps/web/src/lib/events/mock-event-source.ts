@@ -1,20 +1,16 @@
 /**
- * MOCK: plays the scripted workshop updates with delays, inside the browser.
+ * MOCK: plays scripted updates with delays, inside the browser.
  * Leaving a conversation pauses its story, and coming back carries on.
  * Refreshing the page starts it from the beginning.
  */
 import type { Event } from "@atom/contracts";
-import {
-  goOnlineScript,
-  lunchAnswerScript,
-  openingScript,
-  type Step,
-} from "@/mocks/live-events";
-import { conversation } from "@/mocks/workshop";
+import { getConversation } from "@/mocks";
+import type { Step } from "@/mocks/live-events";
+import { storyScripts } from "@/mocks/stories";
 import type { EventSourceAdapter, Unsubscribe } from "./types";
 
 /** One conversation's story: what has happened, and what comes next. */
-type Story = { past: Event[]; queue: Step[]; isOnline: boolean; lunchAnswered: boolean };
+type Story = { past: Event[]; queue: Step[]; planChanged: boolean; answered: Set<string> };
 
 class MockEventSource implements EventSourceAdapter {
   isPaused = false;
@@ -57,18 +53,18 @@ class MockEventSource implements EventSourceAdapter {
 
   /** The real engine reads the chat itself. The mock has to be told. */
   handleUserMessage(text: string) {
-    if (this.conversationId !== conversation.id) return;
+    const script = storyScripts.get(this.conversationId);
     const { story } = this;
+    if (!script || story.planChanged) return;
 
-    if (/\bonline\b/i.test(text)) {
-      if (story.isOnline) return;
-      story.isOnline = true;
-      story.queue = goOnlineScript(story.past);
-    } else if (isWaitingForLunchAnswer(story)) {
-      story.lunchAnswered = true;
-      story.queue = [...lunchAnswerScript(story.past), ...story.queue];
+    if (script.planChange?.keywords.test(text)) {
+      story.planChanged = true;
+      story.queue = script.planChange.script(story.past);
     } else {
-      return;
+      const taskId = Object.keys(script.afterAnswer).find((id) => isWaitingForAnswer(story, id));
+      if (!taskId) return;
+      story.answered.add(taskId);
+      story.queue = [...script.afterAnswer[taskId](story.past), ...story.queue];
     }
     this.scheduleNext();
   }
@@ -76,8 +72,12 @@ class MockEventSource implements EventSourceAdapter {
   private get story(): Story {
     let story = this.stories.get(this.conversationId);
     if (!story) {
-      const queue = this.conversationId === conversation.id ? [...openingScript] : [];
-      story = { past: [], queue, isOnline: false, lunchAnswered: false };
+      story = {
+        past: [...(getConversation(this.conversationId)?.history ?? [])],
+        queue: [...(storyScripts.get(this.conversationId)?.opening ?? [])],
+        planChanged: false,
+        answered: new Set(),
+      };
       this.stories.set(this.conversationId, story);
     }
     return story;
@@ -105,11 +105,11 @@ class MockEventSource implements EventSourceAdapter {
   }
 }
 
-function isWaitingForLunchAnswer(story: Story): boolean {
-  const lastLunchEvent = story.past.findLast(
-    (event) => "task_id" in event.payload && event.payload.task_id === "task-lunch",
+function isWaitingForAnswer(story: Story, taskId: string): boolean {
+  const lastEvent = story.past.findLast(
+    (event) => "task_id" in event.payload && event.payload.task_id === taskId,
   );
-  return lastLunchEvent?.type === "task.needs_input" && !story.lunchAnswered && !story.isOnline;
+  return lastEvent?.type === "task.needs_input" && !story.answered.has(taskId);
 }
 
 export const mockEventSource = new MockEventSource();
