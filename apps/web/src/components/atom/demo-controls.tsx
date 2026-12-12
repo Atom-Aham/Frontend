@@ -7,7 +7,7 @@ import { mockEventSource } from "@/lib/events/mock-event-source";
 
 /** Only shown while developing. Plays the pretend live updates again. */
 export function DemoControls({ onRestart }: { onRestart: () => void }) {
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(mockEventSource.isPaused);
 
   function togglePaused() {
     if (paused) mockEventSource.play();

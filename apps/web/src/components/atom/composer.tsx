@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ArrowUp, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +17,7 @@ export function Composer({
   onStop: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const noteId = useId();
   const text = draft.trim();
 
   function submit() {
@@ -27,7 +28,7 @@ export function Composer({
 
   return (
     <form
-      className="border-t px-4 py-3 lg:px-6"
+      className="relative border-t bg-background/80 px-4 py-3 lg:px-6"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -38,7 +39,7 @@ export function Composer({
           <Textarea
             ref={textareaRef}
             aria-label="Message ATOM"
-            aria-describedby="composer-note"
+            aria-describedby={noteId}
             placeholder="Message ATOM"
             rows={1}
             value={draft}
@@ -76,7 +77,7 @@ export function Composer({
             </Button>
           )}
         </div>
-        <p id="composer-note" className="mt-2 text-xs text-muted-foreground">
+        <p id={noteId} className="mt-2 text-xs text-muted-foreground">
           This is a preview. Replies are pretend, and new messages aren&apos;t saved.
         </p>
       </div>

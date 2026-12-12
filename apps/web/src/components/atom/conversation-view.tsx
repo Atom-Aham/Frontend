@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { ChatPanel } from "@/components/atom/chat-panel";
 import { DemoControls } from "@/components/atom/demo-controls";
 import { DetailsPanel } from "@/components/atom/details-panel";
 import { mockEventSource } from "@/lib/events/mock-event-source";
 import { useConversationEvents } from "@/lib/events/use-conversation-events";
-import type { ConversationDetail } from "@/mocks";
+import { NEW_CONVERSATION_ID, type ConversationDetail } from "@/mocks";
 
 const isDevelopment = process.env.NODE_ENV === "development";
 
@@ -14,7 +14,21 @@ const isDevelopment = process.env.NODE_ENV === "development";
 export function ConversationView({ detail }: { detail: ConversationDetail }) {
   // A new key makes React start over: chat, tasks and the demo story.
   const [run, setRun] = useState(0);
-  return <LiveConversation key={run} detail={detail} onRestart={() => setRun(run + 1)} />;
+  const { id } = detail.conversation;
+
+  // Next.js keeps recent pages alive in the background, with their messages.
+  // That suits a saved conversation, but a new one should always open empty.
+  useLayoutEffect(() => {
+    if (id !== NEW_CONVERSATION_ID) return;
+    return () => setRun((current) => current + 1);
+  }, [id]);
+
+  function restart() {
+    mockEventSource.restart(id);
+    setRun(run + 1);
+  }
+
+  return <LiveConversation key={run} detail={detail} onRestart={restart} />;
 }
 
 function LiveConversation({
@@ -25,6 +39,7 @@ function LiveConversation({
   onRestart: () => void;
 }) {
   const { conversation } = detail;
+  const detailsId = useId();
   const state = useConversationEvents(conversation.id, detail.tasks, detail.findings);
   const questions = state.tasks
     .filter((task) => task.status === "needs_input")
@@ -37,9 +52,10 @@ function LiveConversation({
         title={conversation.title}
         messages={detail.messages}
         questions={questions}
+        detailsId={detailsId}
         onUserMessage={(text) => mockEventSource.handleUserMessage(text)}
       />
-      <DetailsPanel state={state} understanding={detail.understanding}>
+      <DetailsPanel id={detailsId} state={state} understanding={detail.understanding}>
         {isDevelopment && detail.tasks.length > 0 && <DemoControls onRestart={onRestart} />}
       </DetailsPanel>
     </>
