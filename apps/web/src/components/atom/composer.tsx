@@ -36,7 +36,7 @@ export function Composer({
   /** Adds what the user says after what they already typed. */
   function toggleVoice() {
     if (voice.isListening) voice.stop();
-    else voice.start((heard) => onDraftChange([text, heard].filter(Boolean).join(" ")));
+    else void voice.start((heard) => onDraftChange([text, heard].filter(Boolean).join(" ")));
     textareaRef.current?.focus();
   }
 
@@ -141,7 +141,7 @@ export function Composer({
               )}
               onClick={toggleVoice}
             >
-              {voice.isListening ? <SoundBars /> : <Mic aria-hidden="true" />}
+              {voice.isListening ? <SoundBars level={voice.level} /> : <Mic aria-hidden="true" />}
             </Button>
             {replying ? (
               <Button
@@ -180,17 +180,17 @@ export function Composer({
   );
 }
 
-const barDelays = [0, 0.25, 0.5, 0.15];
+const barHeights = [0.6, 1, 0.8, 0.5];
 
-/** Bars that gently move while ATOM listens. */
-function SoundBars() {
+/** Bars that grow with your voice, so you can see the microphone hears you. */
+function SoundBars({ level }: { level: number }) {
   return (
-    <span aria-hidden="true" className="flex h-4 items-center gap-0.5">
-      {barDelays.map((delay) => (
+    <span aria-hidden="true" className="flex h-5 items-center gap-0.5">
+      {barHeights.map((height) => (
         <span
-          key={delay}
-          className="h-full w-0.5 scale-y-50 rounded-full bg-current motion-safe:animate-sound"
-          style={{ animationDelay: `-${delay}s` }}
+          key={height}
+          className="h-full w-0.5 rounded-full bg-current transition-transform duration-100 motion-reduce:transition-none"
+          style={{ transform: `scaleY(${0.2 + 0.8 * height * level})` }}
         />
       ))}
     </span>
