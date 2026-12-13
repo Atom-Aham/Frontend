@@ -46,6 +46,12 @@ type Streak = {
   /** A dying star: brighter, and it collapses at the end of its path. */
   dying: boolean;
 };
+/** What's left for a moment after a rock is swallowed: a flash and crumbs circling in. */
+type Swallow = { x: number; y: number; age: number; crumbs: [number, number, number][] };
+
+/** How long a swallowed rock's flash and crumbs last, in seconds. */
+const SWALLOW_SECONDS = 0.9;
+
 type Collapse = { x: number; y: number; age: number; sparks: [number, number][] };
 
 /** How long a dying star takes to flare, shrink to a point and fade, in seconds. */
@@ -77,6 +83,7 @@ function startSpace(canvas: HTMLCanvasElement) {
   let rocks: Rock[] = [];
   let streaks: Streak[] = [];
   let collapses: Collapse[] = [];
+  let swallows: Swallow[] = [];
   let clouds: { canvas: HTMLCanvasElement; x: number; y: number; vx: number; size: number }[] = [];
   let nextStreak = 2.5;
   let frame = 0;
@@ -308,8 +315,16 @@ function startSpace(canvas: HTMLCanvasElement) {
         rock.spin += Math.sign(rock.spin || 1) * pull * 0.004 * seconds;
         rock.scale = Math.min(1, Math.max(0, (r - hole.radius * 0.8) / (hole.radius * 1.6)));
         if (rock.scale <= 0.02) {
-          // Swallowed: the black hole's ring flashes for a moment.
+          // Swallowed: the black hole's ring flashes, and the rock's crumbs
+          // circle in after it.
           flare();
+          const start = Math.atan2(rock.y - hole.y, rock.x - hole.x);
+          swallows.push({
+            x: rock.x, y: rock.y, age: 0,
+            crumbs: Array.from({ length: 14 }, () => [
+              start + (random() - 0.5) * 1.2, Math.hypot(rock.x - hole.x, rock.y - hole.y) * (0.9 + random() * 0.5), 0.6 + random() * 1.2,
+            ]),
+          });
           rocks[i] = newRock(i, false);
           continue;
         }
@@ -331,6 +346,36 @@ function startSpace(canvas: HTMLCanvasElement) {
         continue;
       }
       drawRock(rock);
+    }
+
+    // Swallowed rocks: a quick flash where it vanished, and crumbs that
+    // spiral into the black hole and fade.
+    swallows = swallows.filter((w) => (w.age += seconds) < SWALLOW_SECONDS);
+    for (const w of swallows) {
+      const t = w.age / SWALLOW_SECONDS;
+      if (t < 0.35) {
+        const flash = 1 - t / 0.35;
+        const size = 6 + 26 * (t / 0.35);
+        const g = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, size);
+        g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * flash})`);
+        g.addColorStop(1, "rgba(230, 236, 250, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(w.x - size, w.y - size, size * 2, size * 2);
+      }
+      // A faint ripple spreading out from where it vanished.
+      ctx.strokeStyle = `rgba(230, 236, 250, ${0.45 * (1 - t) ** 2})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 4 + t * 46, 0, Math.PI * 2);
+      ctx.stroke();
+      for (const [angle, distance, size] of w.crumbs) {
+        const a = angle + t * 4.5;
+        const d = distance * (1 - t) ** 1.6;
+        ctx.fillStyle = `rgba(240, 242, 250, ${0.85 * (1 - t)})`;
+        ctx.beginPath();
+        ctx.arc(hole.x + Math.cos(a) * d, hole.y + Math.sin(a) * d * 0.55, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Now and then a shooting star.
@@ -464,6 +509,20 @@ function startSpace(canvas: HTMLCanvasElement) {
     if (r < 0.5) return;
     ctx.save();
     ctx.translate(rock.x, rock.y);
+    if (rock.doomed && rock.scale < 1) {
+      // Falling in: it glows from the disk's light and stretches along its path.
+      const falling = 1 - rock.scale;
+      const glow = r * (2.5 + 2 * falling);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, glow);
+      g.addColorStop(0, `rgba(235, 240, 255, ${0.35 * falling * seen})`);
+      g.addColorStop(1, "rgba(235, 240, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(-glow, -glow, glow * 2, glow * 2);
+      const along = Math.atan2(rock.vy, rock.vx);
+      ctx.rotate(along);
+      ctx.scale(1 + falling * 1.4, 1 - falling * 0.45);
+      ctx.rotate(-along);
+    }
     ctx.rotate(rock.angle);
     ctx.globalAlpha = seen * (0.6 + 0.4 * rock.depth);
     ctx.beginPath();
