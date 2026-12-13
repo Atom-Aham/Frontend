@@ -8,6 +8,7 @@
   --font-wordmark: var(--font-michroma);
   --animate-twinkle: twinkle 7s ease-in-out infinite;
   --animate-glow: glow 5s ease-in-out infinite;
+  --animate-corona: corona 9s ease-in-out infinite, fade-in 1.6s ease-out;
   --animate-drift: drift 240s linear infinite;
   --animate-shooting-star: shooting-star 19s ease-out 6s infinite;
   --animate-orbit: orbit 9s linear infinite;
@@ -117,6 +118,20 @@
 @keyframes twinkle {
   50% {
     opacity: 0.1;
+  }
+}
+
+/* The eclipse's light swells a little, like it's alive. */
+@keyframes corona {
+  50% {
+    filter: brightness(1.12) saturate(1.08);
+    scale: 1.012;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 
