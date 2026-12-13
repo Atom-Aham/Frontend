@@ -2,9 +2,11 @@
 
 import { useRef, useState } from "react";
 import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
+import { SourceList } from "@/components/atom/source-list";
 import { TaskOrbit } from "@/components/atom/task-orbit";
 import { AnswerForm } from "@/components/atom/answer-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Activity, ConversationState } from "@/lib/events/reducer";
 import { formatDate } from "@/lib/format";
@@ -274,41 +276,59 @@ function ActivityFeed({ activity }: { activity: Activity[] }) {
   );
 }
 
+const findingFilters = {
+  all: { label: "All", empty: "" },
+  current: { label: "Up to date", empty: "Nothing here is up to date anymore." },
+  old: { label: "Out of date", empty: "Everything ATOM found is up to date." },
+};
+
 function FindingsTab({ findings }: { findings: Finding[] }) {
+  const [filter, setFilter] = useState<keyof typeof findingFilters>("all");
   if (findings.length === 0) return <Empty>What ATOM finds will be saved here, with sources.</Empty>;
 
+  const isCurrent = (finding: Finding) => finding.validity === "current";
+  const groups = {
+    all: findings,
+    current: findings.filter(isCurrent),
+    old: findings.filter((finding) => !isCurrent(finding)),
+  };
+  const shown = groups[filter];
+
   return (
-    <ul className="divide-y">
-      {findings.map((finding) => {
-        const current = finding.validity === "current";
-        return (
-          <li key={finding.id} className="animate-in space-y-2 py-4 duration-500 fade-in first:pt-0 motion-reduce:animate-none">
-            <Badge variant={current ? "secondary" : "outline"}>
+    <>
+      <div role="group" aria-label="Show findings" className="mb-4 flex flex-wrap gap-1.5">
+        {(Object.keys(findingFilters) as (keyof typeof findingFilters)[]).map((name) => (
+          <Button
+            key={name}
+            variant={filter === name ? "secondary" : "outline"}
+            aria-pressed={filter === name}
+            className={cn("h-11 rounded-full px-3 font-normal lg:h-7", filter !== name && "text-muted-foreground")}
+            onClick={() => setFilter(name)}
+          >
+            {findingFilters[name].label}{" "}
+            <span className="tabular-nums">{groups[name].length}</span>
+          </Button>
+        ))}
+      </div>
+      {shown.length === 0 && <Empty>{findingFilters[filter].empty}</Empty>}
+      <ul className="divide-y">
+        {shown.map((finding) => (
+          <li
+            key={finding.id}
+            className="animate-in space-y-2 py-4 duration-500 fade-in first:pt-0 motion-reduce:animate-none"
+          >
+            <Badge variant={isCurrent(finding) ? "secondary" : "outline"}>
               {validityLabel[finding.validity]}
             </Badge>
-            <h3 className={cn("font-medium", !current && "text-muted-foreground")}>
+            <h3 className={cn("font-medium", !isCurrent(finding) && "text-muted-foreground")}>
               {finding.summary}
             </h3>
-            {finding.evidence.map((evidence) => (
-              <figure key={evidence.source_url} className="text-muted-foreground">
-                <blockquote>&ldquo;{evidence.quote}&rdquo;</blockquote>
-                <figcaption className="mt-1 text-xs">
-                  <a
-                    href={evidence.source_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary underline underline-offset-4"
-                  >
-                    {new URL(evidence.source_url).hostname}
-                  </a>
-                  , checked {formatDate(evidence.retrieved_at)}
-                </figcaption>
-              </figure>
-            ))}
+            {finding.validity_reason && <p>{finding.validity_reason}</p>}
+            <SourceList evidence={finding.evidence} />
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </>
   );
 }
 
