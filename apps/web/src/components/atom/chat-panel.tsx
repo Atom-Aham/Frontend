@@ -2,12 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy, Paperclip, Square, Volume2 } from "lucide-react";
-import type { Message } from "@atom/contracts";
+import type { Finding, Message } from "@atom/contracts";
 import { BlackHole } from "@/components/atom/black-hole";
 import { Composer } from "@/components/atom/composer";
 import { PlanCard } from "@/components/atom/plan-card";
+import { SurfacedCard } from "@/components/atom/surfaced-card";
 import { Button } from "@/components/ui/button";
-import type { ConversationState, PlanItem } from "@/lib/events/reducer";
+import type { ConversationState, PlanItem, Surfaced } from "@/lib/events/reducer";
 import { prefersLessMotion, setThinking } from "@/lib/space";
 import type { Chat } from "@/lib/use-chat";
 import { cn } from "@/lib/utils";
@@ -20,11 +21,14 @@ const examples = [
 ];
 
 export function ChatPanel({
+  conversationId,
   title,
   chat,
   state,
   detailsId,
 }: {
+  /** Null until a new conversation gets its first message. */
+  conversationId: string | null;
   title: string;
   chat: Chat;
   state: ConversationState;
@@ -152,19 +156,34 @@ export function ChatPanel({
           </div>
         ) : (
           <ol className="mx-auto max-w-2xl space-y-6">
-            {items.map((item) =>
-              item.kind === "plan" ? (
-                <li key={item.value.plan.id}>
-                  <PlanCard item={item.value} />
+            {items.map((item) => {
+              if (item.kind === "message") {
+                return (
+                  <ChatBubble
+                    key={item.id}
+                    message={item.value}
+                    isComplete={!replying || item.id !== lastMessage?.id}
+                  />
+                );
+              }
+              return (
+                <li key={item.id}>
+                  {item.kind === "plan" && <PlanCard item={item.value} />}
+                  {item.kind === "finding" && conversationId && (
+                    <SurfacedCard
+                      conversationId={conversationId}
+                      item={item.value}
+                      finding={item.finding}
+                      assumption={
+                        state.understanding?.assumptions.find(
+                          ({ id }) => id === item.value.assumptionId,
+                        )?.text
+                      }
+                    />
+                  )}
                 </li>
-              ) : (
-                <ChatBubble
-                  key={item.value.id}
-                  message={item.value}
-                  isComplete={!replying || item.value.id !== lastMessage?.id}
-                />
-              ),
-            )}
+              );
+            })}
           </ol>
         )}
         {replying && (
@@ -242,9 +261,10 @@ export function ChatPanel({
   );
 }
 
-type TimelineItem = { time: number } & (
+type TimelineItem = { id: string; created_at: string } & (
   | { kind: "message"; value: Message }
   | { kind: "plan"; value: PlanItem }
+  | { kind: "finding"; value: Surfaced; finding: Finding }
 );
 
 /** Messages and cards together, oldest first. */
@@ -252,15 +272,21 @@ function toTimeline(messages: Message[], state: ConversationState): TimelineItem
   const items: TimelineItem[] = [
     // A reply starts empty. "ATOM is typing" stands in until the first word.
     ...messages
-      .filter((message) => message.text !== "")
-      .map((value) => ({ kind: "message" as const, value, time: Date.parse(value.created_at) })),
+      .filter(({ text }) => text !== "")
+      .map((value) => ({ kind: "message" as const, id: value.id, created_at: value.created_at, value })),
     ...state.plans.map((value) => ({
       kind: "plan" as const,
+      id: value.plan.id,
+      created_at: value.created_at,
       value,
-      time: Date.parse(value.created_at),
     })),
+    ...state.surfaced.flatMap((value) => {
+      const finding = state.findings.find(({ id }) => id === value.findingId);
+      const { findingId: id, created_at } = value;
+      return finding ? { kind: "finding" as const, id, created_at, value, finding } : [];
+    }),
   ];
-  return items.sort((a, b) => a.time - b.time);
+  return items.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 
 function ChatBubble({ message, isComplete }: { message: Message; isComplete: boolean }) {

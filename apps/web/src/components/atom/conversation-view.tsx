@@ -122,7 +122,13 @@ function OpenConversation({
   return (
     <>
       <FindingStar count={state.findings.length} />
-      <ChatPanel title={title} chat={chat} state={state} detailsId={detailsId} />
+      <ChatPanel
+        conversationId={conversationId}
+        title={title}
+        chat={chat}
+        state={state}
+        detailsId={detailsId}
+      />
       <DetailsPanel
         id={detailsId}
         conversationId={conversationId}
