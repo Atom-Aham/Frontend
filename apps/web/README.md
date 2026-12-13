@@ -76,3 +76,7 @@ In Supabase:
 bun run lint
 bun run build
 ```
+
+## Landing page video
+
+The landing page plays a background video from MotionSites. Small copies live in `public/landing/` (`hero.webm`, `hero-phone.webm`, `hero.mp4`, `poster.webp`) and load from this website. They are kept off GitHub (see `.gitignore`) until the MotionSites licence is checked. Without them, for example on a fresh copy of the code, the page plays the original video from MotionSites' link instead.

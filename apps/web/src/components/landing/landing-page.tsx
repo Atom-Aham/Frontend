@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Logo } from "@/components/atom/logo";
 import s from "./landing.module.css";
 
-const HERO_VIDEO =
+/** The original, used only when the copies in `public/landing` are missing. */
+const HERO_VIDEO_FALLBACK =
   "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260818_072341_50851634-bbc3-4c33-9acc-7647d4db44aa.mp4";
 
 /** A demo conversation, so visitors can see ATOM at work. */
@@ -192,34 +193,59 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
 }
 
 /**
- * The moving background. It comes from another website, which can be slow or
- * briefly unreachable, so it keeps trying and the page stays black meanwhile.
+ * The moving background. The still picture shows at once, and the video fades
+ * in over it once it can play. The small copies on this website come first;
+ * the original link is the last resort, for when they aren't here yet.
  */
 function HeroVideo() {
   const video = useRef<HTMLVideoElement>(null);
-  const tries = useRef(0);
+  const [canMove, setCanMove] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
 
-  const play = () => void video.current?.play().catch(() => {});
+  // Only the picture for people who asked for less motion or to save data.
+  useEffect(() => {
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+      ?.saveData;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || saveData) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only known in the browser
+    setCanMove(true);
+  }, []);
+
+  // Rest while the tab is hidden.
+  useEffect(() => {
+    if (!canMove) return;
+    const onVisibility = () => {
+      const v = video.current;
+      if (!v) return;
+      if (document.hidden) v.pause();
+      else void v.play().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [canMove]);
 
   return (
-    <video
-      ref={video}
-      autoPlay
-      muted
-      loop
-      playsInline
-      preload="auto"
-      src={HERO_VIDEO}
-      onCanPlay={play}
-      onError={() => {
-        if (tries.current >= 5) return;
-        tries.current += 1;
-        setTimeout(() => {
-          video.current?.load();
-          play();
-        }, 2000 * tries.current);
-      }}
-    />
+    <>
+      <div className={s.poster} />
+      {canMove && (
+        <video
+          ref={video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          className={cx(s.video, isPlaying && s["video-on"])}
+          onCanPlay={() => void video.current?.play().catch(() => {})}
+          onPlaying={() => setIsPlaying(true)}
+        >
+          <source src="/landing/hero-phone.webm" type="video/webm" media="(max-width: 900px)" />
+          <source src="/landing/hero.webm" type="video/webm" />
+          <source src="/landing/hero.mp4" type="video/mp4" />
+          <source src={HERO_VIDEO_FALLBACK} type="video/mp4" />
+        </video>
+      )}
+    </>
   );
 }
 

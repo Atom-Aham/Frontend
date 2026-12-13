@@ -46,3 +46,6 @@ env
 
 # Lock files Office makes while a file is open.
 ~$*
+
+# The landing video and its picture. Kept off GitHub until the MotionSites licence is checked.
+/public/landing/
