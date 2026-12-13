@@ -36,7 +36,15 @@ type Rock = {
   angle: number; spin: number; shape: number[]; depth: number;
   craters: [number, number, number][];
 };
-type Streak = { x: number; y: number; vx: number; vy: number; age: number; life: number; length: number };
+type Streak = {
+  x: number; y: number; vx: number; vy: number; age: number; life: number; length: number;
+  /** A dying star: brighter, and it collapses at the end of its path. */
+  dying: boolean;
+};
+type Collapse = { x: number; y: number; age: number; sparks: [number, number][] };
+
+/** How long a dying star takes to flare, shrink to a point and fade, in seconds. */
+const COLLAPSE_SECONDS = 1.3;
 
 /** Each star layer's drift speed, in screen widths per minute. Fast enough
  * that the movement shows within a second, the near layer fastest. */
@@ -63,6 +71,7 @@ function startSpace(canvas: HTMLCanvasElement) {
   let motes: Mote[] = [];
   let rocks: Rock[] = [];
   let streaks: Streak[] = [];
+  let collapses: Collapse[] = [];
   let clouds: { canvas: HTMLCanvasElement; x: number; y: number; vx: number; size: number }[] = [];
   let nextStreak = 2.5;
   let frame = 0;
@@ -273,8 +282,10 @@ function startSpace(canvas: HTMLCanvasElement) {
       const count = random() < 0.25 ? 2 : 1;
       for (let i = 0; i < count; i++) {
         const angle = (0.12 + random() * 0.6) * Math.PI * (random() < 0.5 ? 1 : -1) + Math.PI / 2;
-        const speed = 800 + random() * 700;
-        streaks.push({
+        // About one in four is a dying star: slower, so it can be followed.
+        const dying = random() < 0.25;
+        const speed = (dying ? 420 : 800) + random() * 700 * (dying ? 0.5 : 1);
+        const streak = {
           x: random() * width,
           y: random() * height * 0.55,
           vx: Math.sin(angle) * speed,
@@ -282,15 +293,35 @@ function startSpace(canvas: HTMLCanvasElement) {
           age: -i * 0.25,
           life: 0.8 + random() * 0.7,
           length: 140 + random() * 220,
-        });
+          dying,
+        };
+        // A dying star must never end over the words or the form.
+        while (dying && streak.life > 0.4 && clearOfForm(
+          streak.x + streak.vx * streak.life, streak.y + streak.vy * streak.life) < 1) {
+          streak.life -= 0.1;
+        }
+        streaks.push(streak);
       }
     }
-    streaks = streaks.filter((s) => (s.age += seconds) < s.life);
+    streaks = streaks.filter((s) => {
+      s.age += seconds;
+      if (s.age < s.life) return true;
+      if (s.dying) {
+        collapses.push({
+          x: s.x, y: s.y, age: 0,
+          sparks: Array.from({ length: 7 }, () => [random() * Math.PI * 2, 10 + random() * 24]),
+        });
+      }
+      return false;
+    });
     for (const s of streaks) {
       if (s.age < 0) continue;
       s.x += s.vx * seconds;
       s.y += s.vy * seconds;
-      const fade = Math.sin((s.age / s.life) * Math.PI);
+      const progress = s.age / s.life;
+      // A dying star stays bright to the end and flares just before it collapses.
+      const fade = s.dying ? Math.min(1, progress * 6) : Math.sin(progress * Math.PI);
+      if (s.dying) drawDyingHead(s.x, s.y, 1 + 1.6 * Math.max(0, (progress - 0.7) / 0.3) ** 2, fade);
       const speed = Math.hypot(s.vx, s.vy);
       const tx = s.x - (s.vx / speed) * s.length;
       const ty = s.y - (s.vy / speed) * s.length;
@@ -312,6 +343,56 @@ function startSpace(canvas: HTMLCanvasElement) {
       ctx.fillStyle = head;
       ctx.fillRect(s.x - 7, s.y - 7, 14, 14);
     }
+
+    // Dying stars: a flash, then the glow shrinks to a point, a faint ring
+    // ripples out, and a few sparks drift and fade.
+    collapses = collapses.filter((c) => (c.age += seconds) < COLLAPSE_SECONDS);
+    for (const c of collapses) {
+      const t = c.age / COLLAPSE_SECONDS;
+      if (t < 0.12) drawDyingHead(c.x, c.y, 2.6 + 4 * t, 1);
+      else if (t < 0.45) drawDyingHead(c.x, c.y, Math.max(0.15, 3 * (1 - (t - 0.12) / 0.33) ** 2), 1);
+      else {
+        const point = 1 - (t - 0.45) / 0.55;
+        ctx.fillStyle = `rgba(255, 255, 255, ${point})`;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (t > 0.12) {
+        const ring = (t - 0.12) / 0.88;
+        ctx.strokeStyle = `rgba(230, 235, 245, ${0.5 * (1 - ring) ** 2})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 6 + ring * 60, 0, Math.PI * 2);
+        ctx.stroke();
+        for (const [angle, reach] of c.sparks) {
+          const d = reach * Math.sqrt(ring);
+          ctx.fillStyle = `rgba(240, 242, 250, ${0.7 * (1 - ring)})`;
+          ctx.fillRect(c.x + Math.cos(angle) * d - 0.75, c.y + Math.sin(angle) * d - 0.75, 1.5, 1.5);
+        }
+      }
+    }
+  }
+
+  /** The bright head of a dying star: a glow, a halo and a small cross of light. */
+  function drawDyingHead(x: number, y: number, scale: number, light: number) {
+    const halo = 22 * scale;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, halo);
+    g.addColorStop(0, `rgba(255, 255, 255, ${light})`);
+    g.addColorStop(0.15, `rgba(240, 244, 255, ${0.75 * light})`);
+    g.addColorStop(0.45, `rgba(220, 228, 245, ${0.18 * light})`);
+    g.addColorStop(1, "rgba(220, 228, 245, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - halo, y - halo, halo * 2, halo * 2);
+    const glint = 16 * scale;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * light})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - glint, y);
+    ctx.lineTo(x + glint, y);
+    ctx.moveTo(x, y - glint);
+    ctx.lineTo(x, y + glint);
+    ctx.stroke();
   }
 
   function drawRock(rock: Rock) {
