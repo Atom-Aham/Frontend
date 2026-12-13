@@ -88,7 +88,7 @@ const float TAU = 6.2831853;
 const float CYCLE = 5.0;
 /** The clock restarts after this many seconds. Everything must line up again by then. */
 const float LOOP = ${LOOP_SECONDS}.0;
-const int CLUMPS = 6;
+const int CLUMPS = 11;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -126,11 +126,11 @@ float clumps(float radius, float turns) {
   float sum = 0.0;
   for (int i = 0; i < CLUMPS; i++) {
     float n = float(i);
-    float home = 3.0 + 0.75 * n;
+    float home = 2.9 + 0.55 * n;
     float speed = floor(orbitSpeed(home) * LOOP + 0.5) / LOOP;
     float ahead = fract(turns - n * 0.381966 - speed * time + 0.5) - 0.5;
-    float tail = ahead > 0.0 ? 0.025 : 0.1;
-    float across = (radius - home) / (0.5 + 0.06 * n);
+    float tail = ahead > 0.0 ? 0.03 : 0.16;
+    float across = (radius - home) / (0.35 + 0.05 * n);
     sum += exp(-pow(ahead / tail, 2.0) - across * across);
   }
   return sum;
@@ -153,7 +153,8 @@ void addDisk(vec2 hit, inout vec3 light, inout float through) {
     1.0 - abs(2.0 * a - 1.0));
 
   float edge = smoothstep(0.0, 0.16, along) * pow(1.0 - along, 1.6);
-  float density = edge * (0.08 + 1.3 * pow(pattern, 1.8)) * (0.5 + 3.6 * clumps(radius, angle));
+  // Strong streaks and bright clumps, so the spin is easy to watch.
+  float density = edge * (0.06 + 1.6 * pow(pattern, 2.2)) * (0.45 + 5.0 * clumps(radius, angle));
 
   // The side moving towards the camera looks brighter.
   float towards = -hit.x / radius * sqrt(0.5 / (radius - 1.0));

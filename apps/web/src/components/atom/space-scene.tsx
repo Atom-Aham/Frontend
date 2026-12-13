@@ -34,14 +34,16 @@ type Mote = { x: number; y: number; vx: number; vy: number; size: number; light:
 type Rock = {
   x: number; y: number; vx: number; vy: number; size: number;
   angle: number; spin: number; shape: number[]; depth: number;
+  craters: [number, number, number][];
 };
 type Streak = { x: number; y: number; vx: number; vy: number; age: number; life: number; length: number };
 
-/** Each star layer's drift speed, in screen widths per minute. */
+/** Each star layer's drift speed, in screen widths per minute. Fast enough
+ * that the movement shows within a second, the near layer fastest. */
 const LAYERS = [
-  { count: 260, speed: 0.012, size: [0.35, 0.8], light: [0.25, 0.55] },
-  { count: 120, speed: 0.025, size: [0.6, 1.1], light: [0.4, 0.75] },
-  { count: 40, speed: 0.05, size: [0.9, 1.6], light: [0.6, 1] },
+  { count: 260, speed: 0.22, size: [0.35, 0.8], light: [0.25, 0.55] },
+  { count: 120, speed: 0.45, size: [0.6, 1.1], light: [0.4, 0.75] },
+  { count: 40, speed: 0.9, size: [0.9, 1.6], light: [0.6, 1] },
 ] as const;
 
 function startSpace(canvas: HTMLCanvasElement) {
@@ -97,7 +99,7 @@ function startSpace(canvas: HTMLCanvasElement) {
       })),
     );
     motes = Array.from({ length: Math.round(90 * amount) }, () => newMote(true));
-    rocks = Array.from({ length: isSmall ? 2 : 5 }, (_, index) => newRock(index, true));
+    rocks = Array.from({ length: isSmall ? 3 : 8 }, (_, index) => newRock(index, true));
     clouds = Array.from({ length: 4 }, (_, index) => ({
       canvas: cloud(index),
       x: random(),
@@ -123,19 +125,32 @@ function startSpace(canvas: HTMLCanvasElement) {
   function newRock(index: number, anywhere: boolean): Rock {
     const depth = 0.35 + random() * 0.65;
     const fromLeft = random() < 0.5;
-    const points = 9;
+    // A couple drift past the black hole; the rest anywhere. None shows over the form.
+    const nearHole = index < 2 && hole.radius > 0;
     return {
-      x: anywhere ? random() * width : fromLeft ? -40 : width + 40,
-      // Keep them off the middle column, where the form is.
-      y: random() < 0.5 ? height * (0.05 + random() * 0.3) : height * (0.7 + random() * 0.25),
-      vx: (fromLeft ? 1 : -1) * (4 + random() * 8) * depth,
-      vy: (random() - 0.5) * 3,
-      size: (3 + random() * 9) * depth * (index === 0 ? 1.6 : 1),
+      x: anywhere ? random() * width : fromLeft ? -80 : width + 80,
+      y: nearHole ? hole.y + (random() - 0.5) * hole.radius * 5 : random() * height,
+      vx: (fromLeft ? 1 : -1) * (10 + random() * 22) * depth,
+      vy: (random() - 0.5) * 5,
+      // Radius in pixels: the biggest are about 60 pixels across.
+      size: (isSmall ? 0.6 : 1) * (9 + random() * 16) * (0.5 + 0.5 * depth) * (index % 3 === 0 ? 1.3 : 1),
       angle: random() * Math.PI * 2,
-      spin: (random() - 0.5) * 0.5,
-      shape: Array.from({ length: points }, () => 0.7 + random() * 0.45),
+      spin: (random() - 0.5) * 0.8,
+      shape: Array.from({ length: 14 }, () => 0.72 + random() * 0.38),
       depth,
+      craters: Array.from({ length: 2 + Math.floor(random() * 3) }, () => [
+        (random() - 0.5) * 0.9, (random() - 0.5) * 0.7, 0.12 + random() * 0.18,
+      ] as [number, number, number]),
     };
+  }
+
+  /** How visible a rock is: it fades out over the words and the form. */
+  function clearOfForm(x: number, y: number) {
+    const dx = Math.max(0, Math.abs(x - width / 2) - 260) / 120;
+    const top = height * 0.44;
+    const bottom = height * 0.9;
+    const dy = y < top ? (top - y) / 80 : y > bottom ? (y - bottom) / 80 : 0;
+    return Math.min(1, Math.max(dx, dy));
   }
 
   /** A soft cloud of dust, drawn once and reused. */
@@ -243,7 +258,7 @@ function startSpace(canvas: HTMLCanvasElement) {
       rock.x += rock.vx * seconds;
       rock.y += rock.vy * seconds;
       rock.angle += rock.spin * seconds;
-      if (rock.x < -60 || rock.x > width + 60) {
+      if (rock.x < -100 || rock.x > width + 100) {
         rocks[i] = newRock(i, false);
         continue;
       }
@@ -253,21 +268,26 @@ function startSpace(canvas: HTMLCanvasElement) {
     // Now and then a shooting star.
     nextStreak -= seconds;
     if (nextStreak <= 0) {
-      nextStreak = 6 + random() * 6;
-      const angle = (0.15 + random() * 0.5) * Math.PI * (random() < 0.5 ? 1 : -1) + Math.PI / 2;
-      const speed = 700 + random() * 500;
-      streaks.push({
-        x: random() * width,
-        y: random() * height * 0.4,
-        vx: Math.sin(angle) * speed,
-        vy: Math.abs(Math.cos(angle)) * speed * 0.6,
-        age: 0,
-        life: 0.7 + random() * 0.5,
-        length: 90 + random() * 120,
-      });
+      nextStreak = 2 + random() * 2;
+      // Sometimes two at once.
+      const count = random() < 0.25 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const angle = (0.12 + random() * 0.6) * Math.PI * (random() < 0.5 ? 1 : -1) + Math.PI / 2;
+        const speed = 800 + random() * 700;
+        streaks.push({
+          x: random() * width,
+          y: random() * height * 0.55,
+          vx: Math.sin(angle) * speed,
+          vy: Math.abs(Math.cos(angle)) * speed * 0.6,
+          age: -i * 0.25,
+          life: 0.8 + random() * 0.7,
+          length: 140 + random() * 220,
+        });
+      }
     }
     streaks = streaks.filter((s) => (s.age += seconds) < s.life);
     for (const s of streaks) {
+      if (s.age < 0) continue;
       s.x += s.vx * seconds;
       s.y += s.vy * seconds;
       const fade = Math.sin((s.age / s.life) * Math.PI);
@@ -275,43 +295,87 @@ function startSpace(canvas: HTMLCanvasElement) {
       const tx = s.x - (s.vx / speed) * s.length;
       const ty = s.y - (s.vy / speed) * s.length;
       const g = ctx.createLinearGradient(s.x, s.y, tx, ty);
-      g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * fade})`);
+      g.addColorStop(0, `rgba(255, 255, 255, ${fade})`);
+      g.addColorStop(0.25, `rgba(225, 232, 245, ${0.45 * fade})`);
       g.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.strokeStyle = g;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(tx, ty);
       ctx.stroke();
+      // A small glowing head.
+      const head = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 7);
+      head.addColorStop(0, `rgba(255, 255, 255, ${0.8 * fade})`);
+      head.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = head;
+      ctx.fillRect(s.x - 7, s.y - 7, 14, 14);
     }
   }
 
   function drawRock(rock: Rock) {
-    const toLight = Math.atan2(hole.y - rock.y, hole.x - rock.x);
+    const seen = clearOfForm(rock.x, rock.y);
+    if (seen <= 0) return;
+    const toLight = Math.atan2(hole.y - rock.y, hole.x - rock.x) - rock.angle;
+    const lx = Math.cos(toLight);
+    const ly = Math.sin(toLight);
+    const r = rock.size;
     ctx.save();
     ctx.translate(rock.x, rock.y);
     ctx.rotate(rock.angle);
+    ctx.globalAlpha = seen * (0.6 + 0.4 * rock.depth);
     ctx.beginPath();
     rock.shape.forEach((reach, index) => {
       const a = (index / rock.shape.length) * Math.PI * 2;
-      const x = Math.cos(a) * rock.size * reach;
-      const y = Math.sin(a) * rock.size * reach * 0.8;
+      const x = Math.cos(a) * r * reach;
+      const y = Math.sin(a) * r * reach * 0.82;
       if (index) ctx.lineTo(x, y);
       else ctx.moveTo(x, y);
     });
     ctx.closePath();
-    const side = toLight - rock.angle;
-    const g = ctx.createLinearGradient(
-      Math.cos(side) * rock.size, Math.sin(side) * rock.size,
-      -Math.cos(side) * rock.size, -Math.sin(side) * rock.size,
-    );
-    const lit = Math.round(110 + 70 * rock.depth);
-    g.addColorStop(0, `rgb(${lit}, ${lit}, ${lit + 6})`);
-    g.addColorStop(0.55, "rgb(32, 32, 36)");
-    g.addColorStop(1, "rgb(8, 8, 10)");
-    ctx.fillStyle = g;
-    ctx.globalAlpha = 0.55 + 0.45 * rock.depth;
+    // Lit on the side facing the black hole's glow, dark on the far side.
+    const body = ctx.createRadialGradient(lx * r * 0.45, ly * r * 0.45, r * 0.05, 0, 0, r * 1.15);
+    const lit = Math.round(120 + 70 * rock.depth);
+    body.addColorStop(0, `rgb(${lit}, ${lit}, ${lit + 6})`);
+    body.addColorStop(0.5, "rgb(52, 52, 58)");
+    body.addColorStop(1, "rgb(10, 10, 12)");
+    ctx.fillStyle = body;
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    for (const [cx, cy, size] of rock.craters) {
+      const x = cx * r;
+      const y = cy * r;
+      const cr = size * r;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.arc(x, y, cr, 0, Math.PI * 2);
+      ctx.fill();
+      // The crater's far rim catches the light.
+      ctx.strokeStyle = "rgba(220, 222, 230, 0.22)";
+      ctx.lineWidth = Math.max(0.6, cr * 0.25);
+      ctx.beginPath();
+      ctx.arc(x, y, cr, toLight + Math.PI - 1.1, toLight + Math.PI + 1.1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // A bright rim along the lit edge.
+    ctx.beginPath();
+    rock.shape.forEach((reach, index) => {
+      const a = (index / rock.shape.length) * Math.PI * 2;
+      const x = Math.cos(a) * r * reach;
+      const y = Math.sin(a) * r * reach * 0.82;
+      if (index) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    });
+    ctx.closePath();
+    const rim = ctx.createLinearGradient(lx * r, ly * r, -lx * r, -ly * r);
+    rim.addColorStop(0, "rgba(240, 242, 248, 0.7)");
+    rim.addColorStop(0.45, "rgba(240, 242, 248, 0)");
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = Math.max(0.8, r * 0.07);
+    ctx.stroke();
     ctx.restore();
   }
 
