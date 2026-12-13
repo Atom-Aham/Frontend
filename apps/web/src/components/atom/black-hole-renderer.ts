@@ -108,9 +108,10 @@ float noise(float radius, float turn, float repeats) {
 }
 
 float streaks(float radius, float turns) {
-  float fine = 0.5 * noise(radius * 2.6, turns * 13.0, 13.0)
-    + 0.3 * noise(radius * 7.0, turns * 22.0, 22.0)
-    + 0.2 * noise(radius * 22.0, turns * 30.0, 30.0);
+  float fine = 0.42 * noise(radius * 2.6, turns * 13.0, 13.0)
+    + 0.28 * noise(radius * 7.0, turns * 22.0, 22.0)
+    + 0.18 * noise(radius * 22.0, turns * 30.0, 30.0)
+    + 0.12 * noise(radius * 55.0, turns * 48.0, 48.0);
   float clumps = noise(radius * 1.4 + 50.0, turns * 5.0, 5.0);
   return fine * (0.55 + 0.9 * clumps);
 }
@@ -151,7 +152,7 @@ void addDisk(vec2 hit, inout vec3 light, inout float through) {
     streaks(radius, turns - speed * (a - 0.5) * CYCLE),
     1.0 - abs(2.0 * a - 1.0));
 
-  float edge = min(1.0, along * 14.0) * pow(1.0 - along, 1.6);
+  float edge = smoothstep(0.0, 0.16, along) * pow(1.0 - along, 1.6);
   float density = edge * (0.08 + 1.3 * pow(pattern, 1.8)) * (0.5 + 3.6 * clumps(radius, angle));
 
   // The side moving towards the camera looks brighter.
@@ -174,15 +175,21 @@ void main() {
   addDisk(first.zw, light, through);
   addDisk(last.xy, light, through);
 
-  float ring = exp(-pow((last.w - 2.63) / 0.03, 2.0));
-  float side = 1.0 - 0.9 * (gl_FragCoord.x / SIZE.x - 0.5) * 4.0;
-  light += through * ring * side * vec3(0.55, 0.56, 0.58);
+  // The photon ring: light that circled the hole before escaping. Thin and
+  // bright, a little brighter on the side the disk turns towards us.
+  float ring = exp(-pow((last.w - 2.62) / 0.045, 2.0));
+  float side = clamp(1.0 - 1.6 * (gl_FragCoord.x / SIZE.x - 0.5), 0.35, 1.8);
+  light += through * ring * side * vec3(1.05, 1.07, 1.12);
+  // A faint haze of scattered light around the hole.
+  light += through * 0.05 * exp(-pow((last.w - 3.4) / 1.4, 2.0)) * vec3(0.9, 0.92, 1.0);
 
   // A slow pulse, like breathing.
   light *= glow + 0.14 * sin(time * TAU / 5.0);
 
   vec3 rgb = pow(1.0 - exp(-light * 1.5), vec3(1.0 / 1.5));
-  float alpha = max(max(last.z, 1.0 - through), max(rgb.r, max(rgb.g, rgb.b)));
+  // Soften the shadow's rim, so it is not a hard pixel edge.
+  float shadow = last.z * (1.0 - smoothstep(2.5, 2.6, last.w));
+  float alpha = max(max(shadow, 1.0 - through), max(rgb.r, max(rgb.g, rgb.b)));
   // Fade out before the picture's edges, so it never ends in a hard line.
   vec2 edge = min(gl_FragCoord.xy, SIZE - gl_FragCoord.xy) / SIZE;
   float fade = min(1.0, min(edge.x * 9.0, edge.y * 7.0));
