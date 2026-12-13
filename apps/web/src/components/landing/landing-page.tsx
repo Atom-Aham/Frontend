@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/atom/logo";
+import { LandingSections } from "./landing-sections";
 import s from "./landing.module.css";
 
 /** The original, used only when the copies in `public/landing` are missing. */
@@ -22,7 +23,7 @@ const navLinks = [
 const delay = (d: string) => ({ "--d": d }) as CSSProperties;
 const cx = (...names: (string | undefined | false)[]) => names.filter(Boolean).join(" ");
 
-/** What signed-out visitors see first. One screen on a computer, no scrolling. */
+/** What visitors see first: one full screen, then more about ATOM as they scroll. */
 export function LandingPage({ fontClasses }: { fontClasses: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -44,6 +45,25 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
       });
     });
     return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // The video darkens as the page scrolls past the first screen.
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const dim = Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.9)));
+      root.current?.style.setProperty("--dim", dim.toFixed(3));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   // The phone menu closes on Escape, and when the screen gets wide.
@@ -80,6 +100,7 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
       <div className={s["hero-photo"]} aria-hidden="true">
         <HeroVideo />
       </div>
+      <div className={s["scroll-shade"]} aria-hidden="true" />
 
       <div className={s.page}>
         <div className={s["menu-backdrop"]} aria-hidden="true" onClick={() => setIsMenuOpen(false)} />
@@ -167,6 +188,8 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
           </p>
         </footer>
       </div>
+
+      <LandingSections />
     </div>
   );
 }
@@ -193,12 +216,16 @@ function HeroVideo() {
   // Rest while the tab is hidden.
   useEffect(() => {
     if (!canMove) return;
+    // Rest while the tab is hidden, or once the page has scrolled past the video.
     const onVisibility = () => {
       const v = video.current;
       if (!v) return;
-      if (document.hidden) v.pause();
-      else void v.play().catch(() => {});
+      const isOutOfSight = document.hidden || window.scrollY > window.innerHeight * 1.1;
+      if (isOutOfSight) {
+        if (!v.paused) v.pause();
+      } else if (v.paused) void v.play().catch(() => {});
     };
+    window.addEventListener("scroll", onVisibility, { passive: true });
     // If the browser held back autoplay, start on the first click or key press.
     const onFirstTouch = () => void video.current?.play().catch(() => {});
     document.addEventListener("visibilitychange", onVisibility);
@@ -206,6 +233,7 @@ function HeroVideo() {
     window.addEventListener("keydown", onFirstTouch, { once: true });
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("scroll", onVisibility);
       window.removeEventListener("pointerdown", onFirstTouch);
       window.removeEventListener("keydown", onFirstTouch);
     };
