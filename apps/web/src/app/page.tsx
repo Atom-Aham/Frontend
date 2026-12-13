@@ -1,7 +1,9 @@
-import { redirect } from "next/navigation";
-import { NEW_CONVERSATION_PATH } from "@/lib/paths";
+import type { Metadata } from "next";
+import { LandingPage } from "@/components/landing/landing-page";
 
-/** There is no home page: the app opens straight into a new chat. */
-export default function RootPage() {
-  redirect(NEW_CONVERSATION_PATH);
+export const metadata: Metadata = { title: { absolute: "ATOM — your AI companion" } };
+
+/** Signed-out visitors land here. The proxy sends signed-in users to their chats. */
+export default function HomePage() {
+  return <LandingPage />;
 }

@@ -1,0 +1,264 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { Inter, Instrument_Serif } from "next/font/google";
+import { Logo } from "@/components/atom/logo";
+import s from "./landing.module.css";
+
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+
+/** Only for the grey words in the headline. */
+const instrument = Instrument_Serif({
+  variable: "--font-instrument",
+  weight: "400",
+  style: "italic",
+  subsets: ["latin"],
+});
+
+const HERO_VIDEO =
+  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260818_072341_50851634-bbc3-4c33-9acc-7647d4db44aa.mp4";
+
+/** A demo conversation, so visitors can see ATOM at work. */
+const DEMO_PATH = "/c/workshop";
+
+const navLinks = [
+  { label: "How it works", href: "#how-it-works", motion: s["appear--scale"], delay: "0.16s" },
+  { label: "Features", href: "#features", motion: s["appear--soft"], delay: "0.28s" },
+  { label: "FAQs", href: "#faqs", motion: s["appear--scale"], delay: "0.40s" },
+  { label: "About", href: "#about", motion: s["appear--soft"], delay: "0.52s" },
+];
+
+const delay = (d: string) => ({ "--d": d }) as CSSProperties;
+const cx = (...names: (string | undefined | false)[]) => names.filter(Boolean).join(" ");
+
+/** What signed-out visitors see first. One screen on a computer, no scrolling. */
+export function LandingPage() {
+  const root = useRef<HTMLDivElement>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // Each part stays put once it has come in. If animations don't run at all,
+  // show everything at once, so the page is never empty.
+  useEffect(() => {
+    const parts = root.current?.querySelectorAll<HTMLElement>(`.${s.appear}, .${s["hero-photo"]}`) ?? [];
+    const settle = (el: HTMLElement) => el.classList.add(s["is-in"]);
+    parts.forEach((el) =>
+      el.addEventListener("animationend", (e) => e.target === el && settle(el), { once: true }),
+    );
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const isMoving = [...parts].some((el) =>
+          el.getAnimations().some((a) => a.playState === "running" || a.playState === "finished"),
+        );
+        if (!isMoving) parts.forEach(settle);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // The phone menu closes on Escape, and when the screen gets wide.
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    document.body.style.overflow = "hidden";
+    const wide = window.matchMedia("(min-width: 901px)");
+    const close = () => setIsMenuOpen(false);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+    const onWide = (event: MediaQueryListEvent) => event.matches && close();
+    window.addEventListener("keydown", onKey);
+    wide.addEventListener("change", onWide);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", onWide);
+    };
+  }, [isMenuOpen]);
+
+  return (
+    <div
+      ref={root}
+      className={cx(s.root, inter.variable, instrument.variable, isMenuOpen && s["menu-open"])}
+    >
+      <div className={s.grain} aria-hidden="true">
+        <svg>
+          <filter id="landing-grain">
+            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#landing-grain)" />
+        </svg>
+      </div>
+
+      <div className={s["hero-photo"]} aria-hidden="true">
+        <video autoPlay muted loop playsInline preload="auto" src={HERO_VIDEO} />
+      </div>
+
+      <div className={s.page}>
+        <div className={s["menu-backdrop"]} aria-hidden="true" onClick={() => setIsMenuOpen(false)} />
+
+        <header className={s.header}>
+          <a
+            href="#top"
+            aria-label="ATOM"
+            className={cx(s.logo, s.appear, s["appear--scale"])}
+            style={delay("0.08s")}
+          >
+            <Logo />
+          </a>
+
+          <nav id="site-nav" aria-label="Primary" className={s.nav}>
+            {navLinks.map(({ label, href, motion, delay: d }) => (
+              <a
+                key={href}
+                href={href}
+                className={cx(s.appear, motion)}
+                style={delay(d)}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          <div className={cx(s["header-end"], s.appear, s["appear--scale"])} style={delay("0.34s")}>
+            <Link href="/sign-in" className={cx(s.btn, s["btn-solid"])}>
+              Sign in
+            </Link>
+            <button
+              type="button"
+              className={s.burger}
+              aria-controls="site-nav"
+              aria-expanded={isMenuOpen}
+              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
+          </div>
+        </header>
+
+        <main id="top" className={s.hero}>
+          <div className={s["hero-copy"]}>
+            <p className={cx(s.badge, s.appear, s["appear--pop"])} style={delay("0.22s")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" className={s["badge-star"]}>
+                <path d="M12 2.6C12.55 2.6 12.88 3.15 13.08 4.7c.62 4.7 1.52 5.6 6.22 6.22 1.55.2 2.1.53 2.1 1.08s-.55.88-2.1 1.08c-4.7.62-5.6 1.52-6.22 6.22-.2 1.55-.53 2.1-1.08 2.1s-.88-.55-1.08-2.1c-.62-4.7-1.52-5.6-6.22-6.22C3.15 12.88 2.6 12.55 2.6 12s.55-.88 2.1-1.08c4.7-.62 5.6-1.52 6.22-6.22C11.12 3.15 11.45 2.6 12 2.6Z" />
+              </svg>
+              Autonomous Thinking Orchestration Module
+            </p>
+
+            <h1>
+              <span className={s["headline-line"]}>
+                <span className={cx(s.appear, s["appear--mask"])} style={{ ...delay("0.42s"), display: "block" }}>
+                  One companion. A <em>team of minds</em>
+                </span>
+              </span>
+              <span className={s["headline-line"]}>
+                <span className={cx(s.appear, s["appear--mask"])} style={{ ...delay("0.62s"), display: "block" }}>
+                  working for you.
+                </span>
+              </span>
+            </h1>
+
+            <p className={cx(s.lede, s.appear, s["appear--soft"])} style={delay("0.82s")}>
+              Chat about your goal while ATOM plans, researches in the background, and brings you
+              findings with evidence.
+            </p>
+
+            <div className={s["hero-actions"]}>
+              <Link
+                href="/sign-in"
+                className={cx(s.btn, s["btn-solid"], s.appear, s["appear--btn"])}
+                style={delay("0.96s")}
+              >
+                Get started
+              </Link>
+              <Link
+                href={`/sign-in?next=${encodeURIComponent(DEMO_PATH)}`}
+                className={cx(s.btn, s["btn-ghost"], s.appear, s["appear--side"])}
+                style={delay("1.10s")}
+              >
+                See it in action
+              </Link>
+            </div>
+          </div>
+        </main>
+
+        <ul className={s.stats} aria-label="What ATOM does">
+          <li className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.12s")}>
+            <WorkflowIcon />
+            Works in the background while you chat
+          </li>
+          <li className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.28s")}>
+            <SourcesIcon />
+            Every finding shows its sources
+          </li>
+          <li className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.44s")}>
+            <TeamIcon />
+            Change direction anytime
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function WorkflowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={s["stat-icon"]}>
+      <defs>
+        <linearGradient id="pill-a" x1="3" y1="2" x2="14" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.38" />
+          <stop offset="1" stopColor="#3a3a3a" stopOpacity="0.62" />
+        </linearGradient>
+        <linearGradient id="pill-b" x1="3" y1="2" x2="14" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#3a3a3a" stopOpacity="0.38" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0.62" />
+        </linearGradient>
+      </defs>
+      <rect x="3.4" y="2.6" width="7.2" height="18.8" rx="3.6" fill="url(#pill-a)" />
+      <rect x="13.4" y="2.6" width="7.2" height="18.8" rx="3.6" fill="url(#pill-b)" />
+      <rect x="9.2" y="10.9" width="5.6" height="2.2" rx="1.1" fill="#4a4a4a" />
+    </svg>
+  );
+}
+
+function SourcesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={s["stat-icon"]}>
+      <rect x="2.4" y="2.4" width="19.2" height="19.2" rx="6.2" fill="#ffffff" />
+      <g fill="none" stroke="#111111" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 7.1v7.4" />
+        <path d="M8.15 12.35L12 16.2l3.85-3.85" />
+      </g>
+    </svg>
+  );
+}
+
+function TeamIcon() {
+  return (
+    <svg viewBox="0 0 40 22" aria-hidden="true" className={s["stat-icon-wide"]}>
+      <circle cx="10.2" cy="11" r="9.2" fill="#2b2b2b" />
+      <path d="M5.6 9.4 6.4 5.6l2.6 2.6ZM14.8 9.4 14 5.6l-2.6 2.6Z" fill="#f4f4f4" />
+      <ellipse cx="10.2" cy="12.1" rx="4.15" ry="3.7" fill="#f4f4f4" />
+      <circle cx="8.6" cy="11.6" r="0.7" fill="#1a1a1a" />
+      <circle cx="11.8" cy="11.6" r="0.7" fill="#1a1a1a" />
+      <circle cx="20.2" cy="11" r="9.2" fill="#ffffff" />
+      <circle cx="17.4" cy="9.6" r="1.7" fill="#111111" />
+      <circle cx="23" cy="9.6" r="1.7" fill="#111111" />
+      <ellipse cx="20.2" cy="12.4" rx="1" ry="0.7" fill="#111111" />
+      <path d="M17.2 14.4q3 2.6 6 0" fill="none" stroke="#111111" strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx="30.2" cy="11" r="9.2" fill="#f26b1d" />
+      <text
+        x="30.2"
+        y="15.1"
+        fontSize="12.5"
+        fontWeight="700"
+        textAnchor="middle"
+        fill="#ffffff"
+        style={{ fontFamily: "var(--font-inter), sans-serif" }}
+      >
+        a
+      </text>
+    </svg>
+  );
+}
