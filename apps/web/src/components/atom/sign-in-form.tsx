@@ -79,8 +79,10 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
       if (result.error) {
         setStatus(status === "sent" ? "sent" : "idle");
         setProblem(
-          result.error.status === 429
-            ? "Too many tries. Wait a few minutes, then ask for a new link."
+          result.error.code === "over_email_send_rate_limit"
+            ? "Too many emails sent in the last hour. Wait an hour, then try again."
+            : result.error.status === 429
+              ? "Too many tries. Wait a minute, then ask for a new link."
             : result.error.status && result.error.status < 500 && result.error.status !== 401
               ? "That email didn't work. Check it and try again."
               : "We couldn't send the link. Check your connection and try again.",
