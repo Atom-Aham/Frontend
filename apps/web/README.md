@@ -62,7 +62,13 @@ The real side is written but has never run against a real engine.
 
 ## Real sign-in
 
-Fill in the two Supabase values in `.env.local`. The sign-in page then asks for an email and sends a link, and conversations open only for signed-in users. In Supabase, add `<website address>/auth/callback` to the allowed redirect URLs.
+Put the real Project URL and Publishable key in `.env.local`, then restart. While they still say `your-`, the site keeps the pretend sign-in and says so on the sign-in page.
+
+With real values, the sign-in page offers an email link and Google. Conversations open only for signed-in users, and after signing in they return to the page they wanted.
+
+In Supabase:
+- **Authentication > URL Configuration:** Site URL `http://localhost:3000`, and add `http://localhost:3000/auth/callback` to Redirect URLs. Add the same for the real website address later.
+- **Authentication > Providers > Google:** turn it on for Google sign-in. It needs a Google client ID and secret, which only go into Supabase.
 
 ## Check before you commit
 

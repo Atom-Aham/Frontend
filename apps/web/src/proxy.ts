@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { safeNextPath } from "@/lib/supabase/next-path";
 import { supabaseSettings } from "@/lib/supabase/settings";
 
 /**
- * Runs before a conversation opens. Keeps the user signed in, and sends
- * everyone else to the sign-in page. Does nothing while sign-in is pretend.
+ * Runs before a conversation or the sign-in page opens. Keeps the user signed
+ * in, sends everyone else to sign in, and sends signed-in users past the
+ * sign-in page. Does nothing while sign-in is pretend.
  *
  * This is only a signpost. The engine and the database have to check who is
  * asking as well.
@@ -27,8 +29,19 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  if (data?.claims) return response;
-  return NextResponse.redirect(new URL("/sign-in", request.url));
+  const isSignedIn = !!data?.claims;
+  const { pathname, search, searchParams } = request.nextUrl;
+
+  if (pathname === "/sign-in") {
+    if (!isSignedIn) return response;
+    return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), request.url));
+  }
+  if (isSignedIn) return response;
+
+  // Come back to this page after signing in.
+  const signIn = new URL("/sign-in", request.url);
+  signIn.searchParams.set("next", pathname + search);
+  return NextResponse.redirect(signIn);
 }
 
-export const config = { matcher: "/c/:path*" };
+export const config = { matcher: ["/c/:path*", "/sign-in"] };

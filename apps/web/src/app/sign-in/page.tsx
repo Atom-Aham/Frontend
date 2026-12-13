@@ -49,6 +49,9 @@ function PretendSignIn() {
       <p className="mt-3 text-sm text-muted-foreground">
         This is a preview, so you don&apos;t need an account.
       </p>
+      <p className="mt-6 text-xs text-muted-foreground/70">
+        Demo sign-in: Supabase isn&apos;t set up yet.
+      </p>
     </>
   );
 }
