@@ -228,7 +228,8 @@ function HeroVideo() {
           onPlaying={() => setIsPlaying(true)}
         >
           <source src="/landing/hero-phone.webm" type="video/webm" media="(max-width: 900px)" />
-          <source src="/landing/hero.webm" type="video/webm" />
+          {/* H.264 first on computers: graphics cards play it smoothly. The big
+              webm stuttered (shown at well under 1 frame a second in tests). */}
           <source src="/landing/hero.mp4" type="video/mp4" />
           <source src={HERO_VIDEO_FALLBACK} type="video/mp4" />
         </video>
