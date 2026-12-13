@@ -28,7 +28,7 @@ export function PlanCard({ item: { plan, tasks: proposed } }: { item: PlanItem }
     return (
       <ChatCard label="Plan" isQuiet>
         <details>
-          <summary className="cursor-pointer rounded-sm py-1 text-muted-foreground transition-colors hover:text-foreground">
+          <summary className="cursor-pointer rounded-sm py-3 lg:py-1 text-muted-foreground transition-colors hover:text-foreground">
             {outcome[plan.status]}, with {proposed.length} {proposed.length === 1 ? "task" : "tasks"}
           </summary>
           <TaskList tasks={proposed} />

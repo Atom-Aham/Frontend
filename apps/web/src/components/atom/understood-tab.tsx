@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Pencil } from "lucide-react";
 import type { AssumptionStatus, Correction, Understanding } from "@atom/contracts";
 import { Badge } from "@/components/ui/badge";
@@ -110,12 +110,12 @@ function EditableText({
   onSave: (text: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const editButton = useRef<HTMLButtonElement>(null);
+  const [hasEdited, setHasEdited] = useState(false);
   const action = useAction();
 
   function close() {
     setDraft(null);
-    requestAnimationFrame(() => editButton.current?.focus());
+    setHasEdited(true);
   }
 
   async function save(next: string) {
@@ -125,9 +125,10 @@ function EditableText({
   if (draft === null) {
     return (
       <div className="flex items-start justify-between gap-2">
-        <p className={cn("min-w-0 py-1.5 wrap-anywhere", className)}>{text}</p>
+        <p className={cn("min-w-0 py-3 wrap-anywhere lg:py-1.5", className)}>{text}</p>
         <Button
-          ref={editButton}
+          // Back where the keyboard was before the edit.
+          autoFocus={hasEdited}
           variant="ghost"
           aria-label={`Edit: ${text}`}
           className="size-11 shrink-0 text-muted-foreground lg:size-8"
