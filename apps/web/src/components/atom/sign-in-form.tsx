@@ -78,11 +78,18 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
       if (!result) throw new Error("Sign-in isn't set up");
       if (result.error) {
         setStatus(status === "sent" ? "sent" : "idle");
+        // Supabase waits about a minute between links to the same email.
+        const seconds = Number(/after (\d+) seconds/.exec(result.error.message)?.[1]);
+        if (seconds > 0) {
+          setWaitSeconds(seconds);
+          setProblem("Please wait a moment before asking for another link.");
+          return;
+        }
         setProblem(
-          result.error.code === "over_email_send_rate_limit"
-            ? "Too many emails sent in the last hour. Wait an hour, then try again."
+          /email rate limit/i.test(result.error.message)
+            ? "Supabase's free email service can only send 2 sign-in emails an hour. Please try again later, or use a link you already received."
             : result.error.status === 429
-              ? "Too many tries. Wait a minute, then ask for a new link."
+              ? "Too many tries. Wait a few minutes, then ask for a new link."
             : result.error.status && result.error.status < 500 && result.error.status !== 401
               ? "That email didn't work. Check it and try again."
               : "We couldn't send the link. Check your connection and try again.",
@@ -180,8 +187,12 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
           onChange={(event) => setEmail(event.target.value)}
           className="h-11 text-center"
         />
-        <Button type="submit" className="h-11 w-full text-base" disabled={isBusy || !email.trim()}>
-          {status === "sending" ? "Sending…" : "Email me a sign-in link"}
+        <Button type="submit" className="h-11 w-full text-base" disabled={isBusy || !email.trim() || waitSeconds > 0}>
+          {status === "sending"
+            ? "Sending…"
+            : waitSeconds > 0
+              ? `Wait ${waitSeconds}s`
+              : "Email me a sign-in link"}
         </Button>
       </form>
       <div aria-hidden="true" className="flex items-center gap-3 text-xs text-muted-foreground">
