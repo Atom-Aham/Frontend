@@ -373,7 +373,8 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
         rock.trail.push([x, y]);
         if (rock.trail.length > 22) rock.trail.shift();
         rock.scale = Math.min(1, Math.max(0, (o.distance - R * 1.15) / (R * 2.2)));
-        if (o.distance <= R * 1.2) {
+        // Gone as it reaches the edge of the dark shadow.
+        if (o.distance <= R * 1.2 || Math.hypot(x - hole.x, y - hole.y) <= R * 1.15) {
           // Swallowed: the black hole's ring flashes, and the rock's crumbs
           // circle in after it.
           flare();
@@ -593,7 +594,7 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
       // 1. A bright flash where it went in.
       if (t < 0.3) {
         const flash = 1 - t / 0.3;
-        const size = 16 + 50 * (t / 0.3);
+        const size = R * (0.3 + 0.55 * (t / 0.3));
         const g = fx.createRadialGradient(w.x, w.y, 0, w.x, w.y, size);
         g.addColorStop(0, `rgba(255, 255, 255, ${flash})`);
         g.addColorStop(0.35, `rgba(245, 248, 255, ${0.55 * flash})`);
@@ -619,7 +620,9 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
         const a = angle + spin;
         const x = hole.x + Math.cos(a) * d;
         const y = hole.y + Math.sin(a) * d * FLAT;
-        const tail = a - w.turn * 0.35;
+        // Never over the dark shadow itself: it's a hole, nothing shows in front of it.
+        if (Math.hypot(x - hole.x, y - hole.y) < R * 1.15) continue;
+        const tail = a - w.turn * 0.12;
         const light = 1 - t;
         fx.lineCap = "round";
         fx.lineWidth = size + 2;

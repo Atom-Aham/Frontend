@@ -31,7 +31,7 @@ layout(location = 0) out vec4 firstHits;
 layout(location = 1) out vec4 lastHit;
 
 const vec2 SIZE = vec2(${WIDTH}.0, ${HEIGHT}.0);
-const vec3 CAMERA = vec3(0.0, 2.7, -22.0);
+const vec3 CAMERA = vec3(0.0, 1.45, -22.0);
 const float ZOOM = 1.12;
 const float TILT = -0.16;
 
@@ -152,16 +152,16 @@ void addDisk(vec2 hit, inout vec3 light, inout float through) {
     streaks(radius, turns - speed * (a - 0.5) * CYCLE),
     1.0 - abs(2.0 * a - 1.0));
 
-  float edge = smoothstep(0.0, 0.16, along) * pow(1.0 - along, 1.6);
+  float edge = smoothstep(0.0, 0.05, along) * pow(1.0 - along, 2.4) * (0.55 + 1.6 * exp(-along * 7.0));
   // Strong streaks and bright clumps, so the spin is easy to watch.
-  float density = edge * (0.06 + 1.6 * pow(pattern, 2.2)) * (0.45 + 5.0 * clumps(radius, angle));
+  float density = edge * (0.3 + 0.95 * pow(pattern, 1.5)) * (0.6 + 3.2 * clumps(radius, angle));
 
   // The side moving towards the camera looks brighter.
   float towards = -hit.x / radius * sqrt(0.5 / (radius - 1.0));
-  float beaming = pow(1.0 / (1.0 - towards * 0.62), 3.0);
+  float beaming = pow(1.0 / (1.0 - towards * 0.68), 3.0);
   float heat = pow(INNER / radius, 1.5) * beaming;
   float warmth = min(1.0, heat * 0.75);
-  light += through * density * heat * 2.1
+  light += through * density * heat * 1.9
     * vec3(0.78 + 0.12 * warmth, 0.79 + 0.12 * warmth, 0.82 + 0.1 * warmth);
   through *= 1.0 - min(0.92, density * 1.5);
 }
@@ -178,16 +178,16 @@ void main() {
 
   // The photon ring: light that circled the hole before escaping. Thin and
   // bright, a little brighter on the side the disk turns towards us.
-  float ring = exp(-pow((last.w - 2.62) / 0.045, 2.0));
+  float ring = 0.75 * exp(-pow((last.w - 2.6) / 0.022, 2.0)) + 0.25 * exp(-pow((last.w - 2.67) / 0.05, 2.0));
   float side = clamp(1.0 - 1.6 * (gl_FragCoord.x / SIZE.x - 0.5), 0.35, 1.8);
   light += through * ring * side * vec3(1.05, 1.07, 1.12);
   // A faint haze of scattered light around the hole.
-  light += through * 0.05 * exp(-pow((last.w - 3.4) / 1.4, 2.0)) * vec3(0.9, 0.92, 1.0);
+  light += through * 0.08 * exp(-pow((last.w - 3.6) / 2.2, 2.0)) * vec3(0.9, 0.92, 1.0);
 
   // A slow pulse, like breathing.
   light *= glow + 0.14 * sin(time * TAU / 5.0);
 
-  vec3 rgb = pow(1.0 - exp(-light * 1.5), vec3(1.0 / 1.5));
+  vec3 rgb = pow(1.0 - exp(-light * 1.25), vec3(1.0 / 1.5));
   // Soften the shadow's rim, so it is not a hard pixel edge.
   float shadow = last.z * (1.0 - smoothstep(2.5, 2.6, last.w));
   float alpha = max(max(shadow, 1.0 - through), max(rgb.r, max(rgb.g, rgb.b)));
@@ -310,7 +310,7 @@ function createRenderer(): Renderer | null {
     energy += (space.energy - energy) * (1 - Math.exp(-seconds / 0.7));
     clock = (clock + seconds * (1 + 1.8 * energy)) % LOOP_SECONDS;
     gl.uniform1f(time, clock);
-    gl.uniform1f(glow, 1 + 0.6 * energy + 1.6 * space.flash);
+    gl.uniform1f(glow, 1 + 0.6 * energy + 0.7 * space.flash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
