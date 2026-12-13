@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { BlackHole } from "@/components/atom/black-hole";
 import { Logo } from "@/components/atom/logo";
 import { SignInForm } from "@/components/atom/sign-in-form";
+import { SpaceScene } from "@/components/atom/space-scene";
 import { supabaseSettings } from "@/lib/supabase/settings";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -11,6 +12,12 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center overflow-hidden px-4 py-12 text-center">
+      <SpaceScene />
+      {/* A soft shade behind the words, so they stay easy to read over space. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-[4] bg-[radial-gradient(ellipse_34rem_26rem_at_50%_68%,rgb(0_0_0/0.55),transparent)]"
+      />
       <Logo animated className="text-2xl" />
       <BlackHole
         sizes="(min-width: 640px) 608px, 130vw"

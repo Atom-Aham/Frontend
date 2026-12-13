@@ -43,6 +43,7 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
     <div
       ref={container}
       aria-hidden="true"
+      data-black-hole=""
       className={cn("pointer-events-none relative max-w-none select-none", className)}
     >
       {/* A picture that is already blurred. Blurring it live makes zooming stutter. */}

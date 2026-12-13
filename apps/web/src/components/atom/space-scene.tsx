@@ -1,0 +1,358 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+/**
+ * Deep space behind the sign-in page, drawn on one canvas: three layers of
+ * drifting stars, faint dust clouds, fine dust, a few tumbling asteroids and
+ * now and then a shooting star. Stars and dust that pass near the black hole
+ * bend around it, the way its gravity bends light, and some dust is pulled in.
+ *
+ * The black hole is found by `[data-black-hole]`. Everything rests while the
+ * tab is hidden; people who asked for less motion get one still picture.
+ */
+export function SpaceScene() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    return startSpace(element);
+  }, []);
+
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 -z-[5] size-full"
+    />
+  );
+}
+
+type Star = { x: number; y: number; size: number; light: number; twinkle: number; layer: number };
+type Mote = { x: number; y: number; vx: number; vy: number; size: number; light: number; falling: boolean };
+type Rock = {
+  x: number; y: number; vx: number; vy: number; size: number;
+  angle: number; spin: number; shape: number[]; depth: number;
+};
+type Streak = { x: number; y: number; vx: number; vy: number; age: number; life: number; length: number };
+
+/** Each star layer's drift speed, in screen widths per minute. */
+const LAYERS = [
+  { count: 260, speed: 0.012, size: [0.35, 0.8], light: [0.25, 0.55] },
+  { count: 120, speed: 0.025, size: [0.6, 1.1], light: [0.4, 0.75] },
+  { count: 40, speed: 0.05, size: [0.9, 1.6], light: [0.6, 1] },
+] as const;
+
+function startSpace(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const ctx = context;
+  const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isSmall = window.matchMedia("(max-width: 640px)").matches;
+  const amount = isSmall ? 0.45 : 1;
+  const random = seeded(7);
+
+  let width = 0;
+  let height = 0;
+  let density = 1;
+  let hole = { x: 0, y: 0, radius: 0 };
+  let stars: Star[] = [];
+  let motes: Mote[] = [];
+  let rocks: Rock[] = [];
+  let streaks: Streak[] = [];
+  let clouds: { canvas: HTMLCanvasElement; x: number; y: number; vx: number; size: number }[] = [];
+  let nextStreak = 2.5;
+  let frame = 0;
+  let last = performance.now();
+
+  function resize() {
+    density = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    ctx.setTransform(density, 0, 0, density, 0, 0);
+    ctx.imageSmoothingQuality = "high";
+    findHole();
+    if (!stars.length) populate();
+  }
+
+  function findHole() {
+    const box = document.querySelector("[data-black-hole]")?.getBoundingClientRect();
+    if (!box) return;
+    // The hole's shadow, measured on the picture: centred, about a ninth as wide.
+    hole = { x: box.left + box.width / 2, y: box.top + box.height * 0.5, radius: box.width * 0.11 };
+  }
+
+  function populate() {
+    stars = LAYERS.flatMap((layer, index) =>
+      Array.from({ length: Math.round(layer.count * amount) }, () => ({
+        x: random(),
+        y: random(),
+        size: between(layer.size, random()),
+        light: between(layer.light, random()),
+        twinkle: random() < 0.25 ? random() * Math.PI * 2 : -1,
+        layer: index,
+      })),
+    );
+    motes = Array.from({ length: Math.round(90 * amount) }, () => newMote(true));
+    rocks = Array.from({ length: isSmall ? 2 : 5 }, (_, index) => newRock(index, true));
+    clouds = Array.from({ length: 4 }, (_, index) => ({
+      canvas: cloud(index),
+      x: random(),
+      y: 0.15 + random() * 0.7,
+      vx: (random() - 0.5) * 0.004,
+      size: 0.5 + random() * 0.5,
+    }));
+  }
+
+  function newMote(anywhere: boolean): Mote {
+    const falling = random() < 0.35;
+    return {
+      x: anywhere ? random() * width : -10,
+      y: random() * height,
+      vx: 3 + random() * 6,
+      vy: (random() - 0.5) * 2,
+      size: 0.4 + random() * 1.1,
+      light: 0.08 + random() * 0.25,
+      falling,
+    };
+  }
+
+  function newRock(index: number, anywhere: boolean): Rock {
+    const depth = 0.35 + random() * 0.65;
+    const fromLeft = random() < 0.5;
+    const points = 9;
+    return {
+      x: anywhere ? random() * width : fromLeft ? -40 : width + 40,
+      // Keep them off the middle column, where the form is.
+      y: random() < 0.5 ? height * (0.05 + random() * 0.3) : height * (0.7 + random() * 0.25),
+      vx: (fromLeft ? 1 : -1) * (4 + random() * 8) * depth,
+      vy: (random() - 0.5) * 3,
+      size: (3 + random() * 9) * depth * (index === 0 ? 1.6 : 1),
+      angle: random() * Math.PI * 2,
+      spin: (random() - 0.5) * 0.5,
+      shape: Array.from({ length: points }, () => 0.7 + random() * 0.45),
+      depth,
+    };
+  }
+
+  /** A soft cloud of dust, drawn once and reused. */
+  function cloud(index: number) {
+    const size = 512;
+    const piece = document.createElement("canvas");
+    piece.width = piece.height = size;
+    const c = piece.getContext("2d")!;
+    for (let i = 0; i < 14; i++) {
+      const x = size / 2 + (random() - 0.5) * size * 0.55;
+      const y = size / 2 + (random() - 0.5) * size * 0.35;
+      const r = size * (0.08 + random() * 0.2);
+      const shade = index % 2 ? "205, 210, 222" : "190, 190, 196";
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${shade}, ${0.006 + random() * 0.008})`);
+      g.addColorStop(1, `rgba(${shade}, 0)`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, size, size);
+    }
+    return piece;
+  }
+
+  /** Where something at (x, y) appears: light passing the hole bends outwards. */
+  function lensed(x: number, y: number): [number, number, number] {
+    const dx = x - hole.x;
+    const dy = (y - hole.y) * 1.6;
+    const r = Math.hypot(dx, dy);
+    if (!hole.radius || r < 1) return [x, y, 1];
+    const ring = hole.radius * 1.35;
+    const push = (ring * ring) / r;
+    const scale = (r + push) / r;
+    // Brighter close to the ring, hidden behind the shadow.
+    const near = Math.exp(-Math.pow((r + push - ring * 1.6) / (ring * 0.5), 2));
+    return [hole.x + dx * scale, hole.y + (dy * scale) / 1.6, 1 + near * 1.5];
+  }
+
+  function draw(now: number) {
+    const seconds = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    const time = now / 1000;
+    ctx.clearRect(0, 0, width, height);
+
+    // Dust clouds, very slow.
+    for (const c of clouds) {
+      c.x += c.vx * seconds;
+      if (c.x > 1.3) c.x = -0.3;
+      if (c.x < -0.3) c.x = 1.3;
+      const size = Math.max(width, height) * c.size * 0.8;
+      ctx.drawImage(c.canvas, c.x * width - size / 2, c.y * height - size / 2, size, size);
+    }
+
+    // Stars, the nearer layers drifting faster.
+    for (const star of stars) {
+      star.x = (star.x + (LAYERS[star.layer].speed / 60) * seconds) % 1;
+      const [x, y, boost] = lensed(star.x * width, star.y * height);
+      if (Math.hypot(x - hole.x, (y - hole.y) * 1.6) < hole.radius) continue;
+      let light = star.light * boost;
+      if (star.twinkle >= 0) light *= 0.6 + 0.4 * Math.sin(time * 1.3 + star.twinkle);
+      ctx.fillStyle = `rgba(235, 238, 245, ${Math.min(1, light)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, star.size, 0, Math.PI * 2);
+      ctx.fill();
+      if (star.layer === 2 && star.size > 1.3) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, star.size * 6);
+        g.addColorStop(0, `rgba(230, 235, 250, ${0.18 * light})`);
+        g.addColorStop(1, "rgba(230, 235, 250, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x - star.size * 6, y - star.size * 6, star.size * 12, star.size * 12);
+      }
+    }
+
+    // Fine dust. Some is caught and spirals into the hole.
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      const dx = hole.x - m.x;
+      const dy = hole.y - m.y;
+      const r = Math.hypot(dx, dy) || 1;
+      if (m.falling && hole.radius && r < hole.radius * 9) {
+        const pull = (hole.radius * hole.radius * 40) / (r * r);
+        m.vx += ((dx / r) * pull + (-dy / r) * pull * 0.9) * seconds;
+        m.vy += ((dy / r) * pull + (dx / r) * pull * 0.9) * seconds * 0.6;
+      }
+      m.x += m.vx * seconds;
+      m.y += m.vy * seconds;
+      if (m.x > width + 10 || m.y < -10 || m.y > height + 10 || (m.falling && r < hole.radius * 0.9)) {
+        motes[i] = newMote(false);
+        continue;
+      }
+      const speed = Math.hypot(m.vx, m.vy);
+      const fade = m.falling ? Math.min(1, r / (hole.radius * 1.5)) : 1;
+      ctx.strokeStyle = `rgba(220, 224, 232, ${m.light * fade})`;
+      ctx.lineWidth = m.size;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      // Fast dust leaves a short trail.
+      const trail = Math.min(18, speed * 0.08);
+      ctx.lineTo(m.x - (m.vx / speed) * trail - 0.01, m.y - (m.vy / speed) * trail);
+      ctx.stroke();
+    }
+
+    // Asteroids, lit from the hole's glowing disk.
+    for (let i = 0; i < rocks.length; i++) {
+      const rock = rocks[i];
+      rock.x += rock.vx * seconds;
+      rock.y += rock.vy * seconds;
+      rock.angle += rock.spin * seconds;
+      if (rock.x < -60 || rock.x > width + 60) {
+        rocks[i] = newRock(i, false);
+        continue;
+      }
+      drawRock(rock);
+    }
+
+    // Now and then a shooting star.
+    nextStreak -= seconds;
+    if (nextStreak <= 0) {
+      nextStreak = 6 + random() * 6;
+      const angle = (0.15 + random() * 0.5) * Math.PI * (random() < 0.5 ? 1 : -1) + Math.PI / 2;
+      const speed = 700 + random() * 500;
+      streaks.push({
+        x: random() * width,
+        y: random() * height * 0.4,
+        vx: Math.sin(angle) * speed,
+        vy: Math.abs(Math.cos(angle)) * speed * 0.6,
+        age: 0,
+        life: 0.7 + random() * 0.5,
+        length: 90 + random() * 120,
+      });
+    }
+    streaks = streaks.filter((s) => (s.age += seconds) < s.life);
+    for (const s of streaks) {
+      s.x += s.vx * seconds;
+      s.y += s.vy * seconds;
+      const fade = Math.sin((s.age / s.life) * Math.PI);
+      const speed = Math.hypot(s.vx, s.vy);
+      const tx = s.x - (s.vx / speed) * s.length;
+      const ty = s.y - (s.vy / speed) * s.length;
+      const g = ctx.createLinearGradient(s.x, s.y, tx, ty);
+      g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * fade})`);
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+    }
+  }
+
+  function drawRock(rock: Rock) {
+    const toLight = Math.atan2(hole.y - rock.y, hole.x - rock.x);
+    ctx.save();
+    ctx.translate(rock.x, rock.y);
+    ctx.rotate(rock.angle);
+    ctx.beginPath();
+    rock.shape.forEach((reach, index) => {
+      const a = (index / rock.shape.length) * Math.PI * 2;
+      const x = Math.cos(a) * rock.size * reach;
+      const y = Math.sin(a) * rock.size * reach * 0.8;
+      if (index) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    });
+    ctx.closePath();
+    const side = toLight - rock.angle;
+    const g = ctx.createLinearGradient(
+      Math.cos(side) * rock.size, Math.sin(side) * rock.size,
+      -Math.cos(side) * rock.size, -Math.sin(side) * rock.size,
+    );
+    const lit = Math.round(110 + 70 * rock.depth);
+    g.addColorStop(0, `rgb(${lit}, ${lit}, ${lit + 6})`);
+    g.addColorStop(0.55, "rgb(32, 32, 36)");
+    g.addColorStop(1, "rgb(8, 8, 10)");
+    ctx.fillStyle = g;
+    ctx.globalAlpha = 0.55 + 0.45 * rock.depth;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function loop(now: number) {
+    draw(now);
+    frame = requestAnimationFrame(loop);
+  }
+
+  function onVisibility() {
+    cancelAnimationFrame(frame);
+    if (!document.hidden && !isStill) {
+      last = performance.now();
+      frame = requestAnimationFrame(loop);
+    }
+  }
+
+  resize();
+  // The black hole's place can settle after fonts and pictures load.
+  const settle = setInterval(findHole, 500);
+  window.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", onVisibility);
+  if (isStill) draw(performance.now());
+  else frame = requestAnimationFrame(loop);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    clearInterval(settle);
+    window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
+function between([low, high]: readonly [number, number], t: number) {
+  return low + (high - low) * t;
+}
+
+/** Numbers that look random but are the same on every visit. */
+function seeded(seed: number) {
+  let value = seed;
+  return () => {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 4294967296;
+  };
+}
