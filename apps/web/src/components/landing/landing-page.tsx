@@ -230,6 +230,9 @@ function HeroVideo() {
           {/* H.264 first on computers: every browser and graphics card plays it.
               The original (hero.mp4) is HEVC, which some browsers can't play, so
               it showed only the still picture. */}
+          {/* 60 pictures a second (the in-between ones filled in), so the motion
+              looks smooth on modern screens. */}
+          <source src="/landing/hero-60.mp4" type='video/mp4; codecs="avc1.64002a"' />
           <source src="/landing/hero-hq.mp4" type='video/mp4; codecs="avc1.640029"' />
           <source src="/landing/hero.mp4" type='video/mp4; codecs="hvc1.1.6.L120.90"' />
           <source src={HERO_VIDEO_FALLBACK} type="video/mp4" />
