@@ -5,8 +5,9 @@ import { Check, Copy, Paperclip, Square, Volume2 } from "lucide-react";
 import type { Message } from "@atom/contracts";
 import { BlackHole } from "@/components/atom/black-hole";
 import { Composer } from "@/components/atom/composer";
+import { PlanCard } from "@/components/atom/plan-card";
 import { Button } from "@/components/ui/button";
-import type { ConversationState } from "@/lib/events/reducer";
+import type { ConversationState, PlanItem } from "@/lib/events/reducer";
 import { prefersLessMotion, setThinking } from "@/lib/space";
 import type { Chat } from "@/lib/use-chat";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,8 @@ export function ChatPanel({
     return () => setThinking(false);
   }, [replying]);
 
+  const items = toTimeline(messages, state);
+
   // The message box starts in the middle and glides down after the first message.
   const isEmpty = messages.length === 0;
   useLayoutEffect(() => {
@@ -66,14 +69,21 @@ export function ChatPanel({
     if (hasNewMessages) end.current?.scrollIntoView({ block: "nearest" });
   }, [hasNewMessages, messages, problem]);
 
-  // Show a new question, but only scroll the chat itself. On a phone the whole
+  // Show a new question or card, but only scroll the chat itself. On a phone the whole
   // page scrolls, and it shouldn't jump while the user is reading the tasks.
   const questions = state.tasks.filter((task) => task.status === "needs_input");
-  const questionCount = questions.length;
+  const cardCount = items.filter(({ kind }) => kind !== "message").length + questions.length;
+  const seenCards = useRef(0);
+  const hasOpened = useRef(false);
   useEffect(() => {
     const chat = end.current?.parentElement;
-    if (questionCount > 0 && chat) chat.scrollTo(0, chat.scrollHeight);
-  }, [questionCount]);
+    const isNew = cardCount > seenCards.current;
+    seenCards.current = cardCount;
+    // A chat opens at its newest part. After that, new cards glide into view.
+    const behavior = hasOpened.current && !prefersLessMotion() ? "smooth" : "instant";
+    if (isNew || !hasOpened.current) chat?.scrollTo({ top: chat.scrollHeight, behavior });
+    hasOpened.current = true;
+  }, [cardCount]);
 
   function send(text: string, fileNames: string[]) {
     if (isEmpty) composerTop.current = composer.current?.getBoundingClientRect().top ?? null;
@@ -142,16 +152,19 @@ export function ChatPanel({
           </div>
         ) : (
           <ol className="mx-auto max-w-2xl space-y-6">
-            {/* A reply starts empty. "ATOM is typing" stands in until the first word. */}
-            {messages
-              .filter((message) => message.text !== "")
-              .map((message) => (
+            {items.map((item) =>
+              item.kind === "plan" ? (
+                <li key={item.value.plan.id}>
+                  <PlanCard item={item.value} />
+                </li>
+              ) : (
                 <ChatBubble
-                  key={message.id}
-                  message={message}
-                  isComplete={!replying || message.id !== lastMessage?.id}
+                  key={item.value.id}
+                  message={item.value}
+                  isComplete={!replying || item.value.id !== lastMessage?.id}
                 />
-              ))}
+              ),
+            )}
           </ol>
         )}
         {replying && (
@@ -227,6 +240,27 @@ export function ChatPanel({
       )}
     </section>
   );
+}
+
+type TimelineItem = { time: number } & (
+  | { kind: "message"; value: Message }
+  | { kind: "plan"; value: PlanItem }
+);
+
+/** Messages and cards together, oldest first. */
+function toTimeline(messages: Message[], state: ConversationState): TimelineItem[] {
+  const items: TimelineItem[] = [
+    // A reply starts empty. "ATOM is typing" stands in until the first word.
+    ...messages
+      .filter((message) => message.text !== "")
+      .map((value) => ({ kind: "message" as const, value, time: Date.parse(value.created_at) })),
+    ...state.plans.map((value) => ({
+      kind: "plan" as const,
+      value,
+      time: Date.parse(value.created_at),
+    })),
+  ];
+  return items.sort((a, b) => a.time - b.time);
 }
 
 function ChatBubble({ message, isComplete }: { message: Message; isComplete: boolean }) {
