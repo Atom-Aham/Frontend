@@ -123,7 +123,13 @@ function OpenConversation({
     <>
       <FindingStar count={state.findings.length} />
       <ChatPanel title={title} chat={chat} state={state} detailsId={detailsId} />
-      <DetailsPanel id={detailsId} state={state} isConnected={isConnected}>
+      <DetailsPanel
+        id={detailsId}
+        state={state}
+        isConnected={isConnected}
+        canAnswer={!chat.replying}
+        onAnswer={(answersTaskId, text) => chat.send(text, { answersTaskId })}
+      >
         {showDemoControls && conversationId && (
           <DemoControls conversationId={conversationId} onRestart={onOpenAgain} />
         )}

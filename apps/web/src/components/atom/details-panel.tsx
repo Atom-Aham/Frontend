@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
 import { TaskOrbit } from "@/components/atom/task-orbit";
+import { AnswerForm } from "@/components/atom/answer-form";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Activity, ConversationState } from "@/lib/events/reducer";
@@ -41,12 +42,17 @@ export function DetailsPanel({
   id,
   state,
   isConnected,
+  canAnswer,
+  onAnswer,
   children,
 }: {
   id: string;
   state: ConversationState;
   /** False while live updates can't get through. */
   isConnected: boolean;
+  /** False while ATOM is still replying. */
+  canAnswer: boolean;
+  onAnswer: (taskId: string, text: string) => void;
   /** Shown below the tabs. */
   children?: React.ReactNode;
 }) {
@@ -92,7 +98,7 @@ export function DetailsPanel({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="work" className={tabContentStyle}>
-          <WorkTab state={state} />
+          <WorkTab state={state} canAnswer={canAnswer} onAnswer={onAnswer} />
         </TabsContent>
         <TabsContent value="findings" className={tabContentStyle}>
           <FindingsTab findings={state.findings} />
@@ -116,7 +122,15 @@ function NewCount({ count }: { count: number }) {
   );
 }
 
-function WorkTab({ state }: { state: ConversationState }) {
+function WorkTab({
+  state,
+  canAnswer,
+  onAnswer,
+}: {
+  state: ConversationState;
+  canAnswer: boolean;
+  onAnswer: (taskId: string, text: string) => void;
+}) {
   const list = useRef<HTMLDivElement>(null);
   /** The task the user points at, in the list or among the planets. */
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -129,7 +143,14 @@ function WorkTab({ state }: { state: ConversationState }) {
   }
 
   if (state.tasks.length === 0) {
-    return <Empty>Tasks will show up here once ATOM starts working.</Empty>;
+    const isWaiting = state.plans.some(({ plan }) => plan.status === "proposed");
+    return (
+      <Empty>
+        {isWaiting
+          ? "Approve the plan in the chat, and the tasks start here."
+          : "Tasks will show up here once ATOM starts working."}
+      </Empty>
+    );
   }
 
   return (
@@ -165,9 +186,16 @@ function WorkTab({ state }: { state: ConversationState }) {
                   key={task.id}
                   task={task}
                   note={state.notes[task.id]}
+                  waitsFor={state.tasks
+                    .filter(({ id, status }) => task.depends_on.includes(id) && status !== "done")
+                    .map((other) => other.title)}
                   isActive={task.id === activeId}
                   onActiveChange={(isActive) => setActiveId(isActive ? task.id : null)}
-                />
+                >
+                  {task.status === "needs_input" && (
+                    <AnswerForm canSend={canAnswer} onSend={(text) => onAnswer(task.id, text)} />
+                  )}
+                </TaskRow>
               ))}
             </ul>
           </section>
@@ -181,13 +209,18 @@ function WorkTab({ state }: { state: ConversationState }) {
 function TaskRow({
   task,
   note,
+  waitsFor,
   isActive,
   onActiveChange,
+  children,
 }: {
   task: Task;
   note: string | undefined;
+  /** Titles of the unfinished tasks it depends on. */
+  waitsFor: string[];
   isActive: boolean;
   onActiveChange: (isActive: boolean) => void;
+  children?: React.ReactNode;
 }) {
   return (
     <li
@@ -209,6 +242,10 @@ function TaskRow({
       {note && (
         <p className={cn("mt-1", task.status === "failed" && "text-destructive")}>{note}</p>
       )}
+      {task.status === "queued" && waitsFor.length > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Waits for: {waitsFor.join(", ")}</p>
+      )}
+      {children}
     </li>
   );
 }
