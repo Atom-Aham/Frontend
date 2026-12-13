@@ -25,6 +25,8 @@ export type Patch = {
   removeQuestions?: string[];
   addAssumptions?: Assumption[];
   setAssumptions?: Record<string, Partial<Assumption>>;
+  /** Changes one decision or question where it stands. An empty `to` removes it. */
+  rewrite?: { from: string; to: string };
 };
 
 type UnderstandStep = { afterMs: number; type: "understand"; change: string; patch: Patch };
@@ -32,8 +34,9 @@ type UnderstandStep = { afterMs: number; type: "understand"; change: string; pat
 export type Step = EventStep | UnderstandStep;
 
 export function applyPatch(before: Understanding, patch: Patch): Understanding {
+  const { from, to = "" } = patch.rewrite ?? {};
   const edit = (items: string[], remove: string[] = [], add: string[] = []) => [
-    ...items.filter((item) => !remove.includes(item) && !add.includes(item)),
+    ...items.flatMap((item) => (item !== from ? item : to || [])).filter((item) => !remove.includes(item) && !add.includes(item)),
     ...add,
   ];
   return {

@@ -56,7 +56,7 @@ export function correctionChange(state: ConversationState, correction: Correctio
     return {
       ...nothing,
       summary: "you corrected a question.",
-      patch: { removeQuestions: [correction.from], addQuestions: text ? [text] : [] },
+      patch: { rewrite: { from: correction.from, to: text } },
     };
   }
 
@@ -91,7 +91,7 @@ export function correctionChange(state: ConversationState, correction: Correctio
     patch:
       correction.item === "goal"
         ? { goal: text }
-        : { removeDecisions: [correction.from], addDecisions: text ? [text] : [] },
+        : { rewrite: { from: correction.from, to: text } },
     revise: reasons(
       state.tasks.filter((task) => isOpen(task) && !isResearch(task)),
       redoing,
@@ -145,11 +145,19 @@ export function changeScript(state: ConversationState, change: Change, script: S
     },
   };
   const hasEffects = changedIds.size > 0 || stale.length > 0;
+  // Using a finding made it a decision. An old finding takes that decision with it.
+  const patch = {
+    ...change.patch,
+    removeDecisions: [
+      ...(change.patch.removeDecisions ?? []),
+      ...stale.map((finding) => finding.summary),
+    ],
+  };
 
   return {
     queue: [
       ...(hasEffects ? [summary] : []),
-      understand(hasEffects ? "ATOM's notes are updated" : `Notes updated: ${change.summary}`, change.patch),
+      understand(hasEffects ? "ATOM's notes are updated" : `Notes updated: ${change.summary}`, patch),
       ...stopped.map((task) => soon(progress(task.id, change.stop[task.id], "cancelled"))),
       ...stale.map((finding) => soon(found(finding, change.stale[finding.id]))),
       ...revised.map((task) => soon(progress(task.id, change.revise[task.id], "queued"))),

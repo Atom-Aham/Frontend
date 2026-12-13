@@ -53,9 +53,9 @@ export function ChangeCard({
   const order = rows.flatMap(({ items }) => items.map(({ id }) => id));
 
   return (
-    <ChatCard label="What changed">
-      <h3 className="font-semibold">{change.summary}</h3>
-      <div className="mt-3 space-y-4">
+    <ChatCard label="What changed" isQuiet>
+      <h3 className="pt-2 font-semibold">{change.summary}</h3>
+      <div className="mt-3 space-y-4 pb-2">
         {rows.map(({ title, icon: Icon, color, items }) => (
           <section key={title}>
             <h4 className={cn("flex items-center gap-2 text-xs font-medium", color)}>

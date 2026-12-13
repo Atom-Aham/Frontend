@@ -29,6 +29,11 @@ const validityLabel: Record<Finding["validity"], string> = {
   superseded: "Replaced",
 };
 
+/** Nothing waits for a task that was cancelled or went wrong. */
+function isUnfinished(status: TaskStatus): boolean {
+  return status === "queued" || status === "running" || status === "needs_input";
+}
+
 type Tab = keyof ConversationState["updates"];
 
 /** On large screens only this part scrolls, so the tabs stay in reach. */
@@ -191,7 +196,7 @@ function WorkTab({
                   task={task}
                   note={state.notes[task.id]}
                   waitsFor={state.tasks
-                    .filter(({ id, status }) => task.depends_on.includes(id) && status !== "done")
+                    .filter(({ id, status }) => task.depends_on.includes(id) && isUnfinished(status))
                     .map((other) => other.title)}
                   isActive={task.id === activeId}
                   onActiveChange={(isActive) => setActiveId(isActive ? task.id : null)}

@@ -153,11 +153,10 @@ class MockEngine implements Engine {
     this.emit(id, { type: "finding.resolved", payload: { finding_id: findingId, choice } });
     const finding = this.state(id).findings.find((item) => item.id === findingId);
     if (choice === "dismissed" || !finding) return;
-    const { script } = this.get(id);
-    const decide = understand("Plan updated: you used a finding.", {
-      addDecisions: [finding.summary],
-    });
-    this.setScript(id, { ...script, queue: [decide, ...script.queue] });
+    this.playStep(
+      id,
+      understand("Plan updated: you used a finding.", { addDecisions: [finding.summary] }),
+    );
   }
 
   subscribeToEvents(
