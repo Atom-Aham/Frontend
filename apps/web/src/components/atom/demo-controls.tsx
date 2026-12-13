@@ -3,23 +3,29 @@
 import { useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { mockEventSource } from "@/lib/events/mock-event-source";
+import { getSample } from "@/mocks";
+import { mockEngine } from "@/mocks/engine";
 
 /** Only shown while developing. Plays the pretend live updates again. */
 export function DemoControls({
+  conversationId,
   onRestart,
-  children,
 }: {
+  conversationId: string;
   onRestart: () => void;
-  /** A hint about what to try. */
-  children?: React.ReactNode;
 }) {
-  const [paused, setPaused] = useState(mockEventSource.isPaused);
+  const tryThis = getSample(conversationId)?.tryThis;
+  const [paused, setPaused] = useState(mockEngine.isPaused);
 
   function togglePaused() {
-    if (paused) mockEventSource.play();
-    else mockEventSource.pause();
+    if (paused) mockEngine.play();
+    else mockEngine.pause();
     setPaused(!paused);
+  }
+
+  function restart() {
+    mockEngine.restart(conversationId);
+    onRestart();
   }
 
   return (
@@ -33,12 +39,12 @@ export function DemoControls({
           {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
           {paused ? "Play" : "Pause"}
         </Button>
-        <Button variant="outline" size="sm" className="h-11 lg:h-7" onClick={onRestart}>
+        <Button variant="outline" size="sm" className="h-11 lg:h-7" onClick={restart}>
           <RotateCcw aria-hidden="true" />
           Restart
         </Button>
       </div>
-      {children}
+      {tryThis && <p>To change the plan, send: {tryThis}</p>}
     </section>
   );
 }

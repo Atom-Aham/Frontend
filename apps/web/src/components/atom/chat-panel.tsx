@@ -6,15 +6,10 @@ import type { Message } from "@atom/contracts";
 import { BlackHole } from "@/components/atom/black-hole";
 import { Composer } from "@/components/atom/composer";
 import { Button } from "@/components/ui/button";
-import { sendMessage } from "@/lib/api/messages";
+import type { ConversationState } from "@/lib/events/reducer";
 import { prefersLessMotion, setThinking } from "@/lib/space";
+import type { Chat } from "@/lib/use-chat";
 import { cn } from "@/lib/utils";
-
-/** Something a task needs to know before it can go on. */
-export type Question = { id: string; title: string; text: string };
-
-/** The files are only names for now. ATOM can't read files yet. */
-type ChatMessage = Message & { fileNames?: string[] };
 
 /** Ideas for an empty chat. Choosing one only fills in the message box. */
 const examples = [
@@ -23,39 +18,27 @@ const examples = [
   "Make a study plan for my exams",
 ];
 
-/** New messages live in memory only, so refreshing the page clears them. */
 export function ChatPanel({
-  conversationId,
   title,
-  messages: savedMessages,
-  questions,
+  chat,
+  state,
   detailsId,
-  onUserMessage,
 }: {
-  conversationId: string;
   title: string;
-  messages: Message[];
-  questions: Question[];
+  chat: Chat;
+  state: ConversationState;
   /** Where "See ATOM's work" jumps to on small screens. */
   detailsId: string;
-  onUserMessage: (text: string) => void;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>(savedMessages);
+  const { messages, replying, problem } = chat;
   const [draft, setDraft] = useState("");
-  const [replying, setReplying] = useState(false);
-  /** Text of the message that got no reply, so "Try again" can resend it. */
-  const [failedText, setFailedText] = useState<string | null>(null);
-  const controller = useRef<AbortController | null>(null);
-  const nextId = useRef(1);
+  const [savedCount] = useState(messages.length);
   const end = useRef<HTMLDivElement>(null);
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const streak = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLFormElement>(null);
   /** Where the message box was before the first message moved it down. */
   const composerTop = useRef<number | null>(null);
-
-  // Stop the reply when the user leaves the page.
-  useEffect(() => () => controller.current?.abort(), []);
 
   // While ATOM replies, the black hole spins faster.
   useEffect(() => {
@@ -78,36 +61,24 @@ export function ChatPanel({
 
   // Keep new messages in view, but leave the page alone when it first opens.
   const lastMessage = messages.at(-1);
-  const hasNewMessages = messages.length > savedMessages.length;
+  const hasNewMessages = messages.length > savedCount;
   useEffect(() => {
     if (hasNewMessages) end.current?.scrollIntoView({ block: "nearest" });
-  }, [hasNewMessages, messages, failedText]);
+  }, [hasNewMessages, messages, problem]);
 
   // Show a new question, but only scroll the chat itself. On a phone the whole
   // page scrolls, and it shouldn't jump while the user is reading the tasks.
+  const questions = state.tasks.filter((task) => task.status === "needs_input");
   const questionCount = questions.length;
   useEffect(() => {
     const chat = end.current?.parentElement;
     if (questionCount > 0 && chat) chat.scrollTo(0, chat.scrollHeight);
   }, [questionCount]);
 
-  function createMessage(role: Message["role"], text: string): Message {
-    return {
-      id: `local-${nextId.current++}`,
-      conversation_id: conversationId,
-      role,
-      text,
-      created_at: new Date().toISOString(),
-    };
-  }
-
   function send(text: string, fileNames: string[]) {
-    const question = { ...createMessage("user", text), fileNames };
     if (isEmpty) composerTop.current = composer.current?.getBoundingClientRect().top ?? null;
-    setMessages((current) => [...current, question]);
-    onUserMessage(text);
+    chat.send(text, { fileNames });
     sendStreak();
-    void getReply(text);
   }
 
   /** The message flies into the black hole as a streak of light. */
@@ -127,41 +98,6 @@ export function ChatPanel({
   function chooseExample(text: string) {
     setDraft(text);
     messageBox.current?.focus();
-  }
-
-  async function getReply(text: string) {
-    const reply = createMessage("atom", "");
-    const abort = new AbortController();
-    controller.current = abort;
-    setFailedText(null);
-    setReplying(true);
-    setMessages((current) => [...current, reply]);
-
-    try {
-      await sendMessage(
-        conversationId,
-        text,
-        (chunk) =>
-          setMessages((current) =>
-            current.map((message) =>
-              message.id === reply.id ? { ...message, text: message.text + chunk } : message,
-            ),
-          ),
-        abort.signal,
-      );
-    } catch {
-      if (!abort.signal.aborted) {
-        // Drop the half-finished reply. "Try again" asks for a whole new one.
-        setMessages((current) => current.filter((message) => message.id !== reply.id));
-        setFailedText(text);
-      }
-    }
-
-    // Stopped before the first word: leave no empty bubble behind.
-    setMessages((current) =>
-      current.filter((message) => message.id !== reply.id || message.text !== ""),
-    );
-    setReplying(false);
   }
 
   return (
@@ -221,14 +157,14 @@ export function ChatPanel({
         {replying && (
           <p className="mx-auto mt-3 max-w-2xl text-xs text-primary motion-safe:animate-pulse">ATOM is typing…</p>
         )}
-        {questions.map((question) => (
+        {questions.map((task) => (
           <section
-            key={question.id}
+            key={task.id}
             aria-label="ATOM needs your answer"
             className="mx-auto mt-6 max-w-2xl animate-in rounded-lg border border-primary/50 bg-card/80 px-4 py-3 text-sm duration-300 fade-in slide-in-from-bottom-2 motion-reduce:animate-none"
           >
-            <p className="text-xs text-muted-foreground">Needs your answer for: {question.title}</p>
-            <p className="mt-1 font-medium">{question.text}</p>
+            <p className="text-xs text-muted-foreground">Needs your answer for: {task.title}</p>
+            <p className="mt-1 font-medium">{state.notes[task.id]}</p>
             <Button
               variant="outline"
               className="mt-3 h-11 lg:h-9"
@@ -238,14 +174,21 @@ export function ChatPanel({
             </Button>
           </section>
         ))}
-        {failedText !== null && (
+        {problem && (
           <div
-            role="alert"
-            className="mx-auto mt-6 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 px-4 py-3 text-sm"
+            role={problem === "failed" ? "alert" : undefined}
+            className={cn(
+              "mx-auto mt-6 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm",
+              problem === "failed" ? "bg-destructive/10" : "bg-muted/80",
+            )}
           >
-            <p>ATOM couldn&apos;t reply. Check your connection and try again.</p>
-            <Button variant="outline" className="h-11 lg:h-9" onClick={() => getReply(failedText)}>
-              Try again
+            <p>
+              {problem === "failed"
+                ? "ATOM couldn't reply. Check your connection and try again."
+                : "ATOM hasn't replied to this yet."}
+            </p>
+            <Button variant="outline" className="h-11 lg:h-9" onClick={chat.retry}>
+              {problem === "failed" ? "Try again" : "Get a reply"}
             </Button>
           </div>
         )}
@@ -265,7 +208,7 @@ export function ChatPanel({
         replying={replying}
         isCentred={isEmpty}
         onSend={send}
-        onStop={() => controller.current?.abort()}
+        onStop={chat.stop}
       />
       {isEmpty && (
         <ul aria-label="Example messages" className="mt-3 mb-auto flex animate-in flex-wrap justify-center gap-2 px-4 pb-6 lg:pb-20 duration-700 fade-in motion-reduce:animate-none">
@@ -286,7 +229,7 @@ export function ChatPanel({
   );
 }
 
-function ChatBubble({ message, isComplete }: { message: ChatMessage; isComplete: boolean }) {
+function ChatBubble({ message, isComplete }: { message: Message; isComplete: boolean }) {
   const fromUser = message.role === "user";
   return (
     <li
@@ -304,7 +247,7 @@ function ChatBubble({ message, isComplete }: { message: ChatMessage; isComplete:
       >
         {message.text}
       </p>
-      {message.fileNames?.map((name, index) => (
+      {message.file_names?.map((name, index) => (
         <span
           key={`${name}-${index}`}
           className="mt-1.5 flex max-w-[85%] items-center gap-2 rounded-lg bg-muted/80 px-3 py-1.5 text-sm"

@@ -1,32 +1,25 @@
 /**
- * MOCK: POST /api/conversations/:id/messages with { text }.
+ * MOCK: POST /api/conversations/:id/messages with a MessageRequest.
  * Answers with ATOM's reply as plain text, sent a word at a time.
- * Person 2's engine will take over this address with the same request shape.
  */
 import { z } from "zod";
-import { getConversation } from "@/mocks";
-import { streamReply } from "@/mocks/engine";
+import { pickReply, streamWords } from "@/mocks/replies";
+import { readBody } from "@/mocks/routes";
 
-const requestBody = z.object({ text: z.string().trim().min(1).max(10_000) });
+const body = z.object({
+  text: z.string().trim().min(1).max(10_000),
+  /** Only the pretend engine sends this. */
+  scene: z.enum(["plan", "change", "waiting", "answer", "other"]).default("other"),
+});
 
 export async function POST(
   request: Request,
   { params }: RouteContext<"/api/conversations/[id]/messages">,
 ) {
+  const { data, problem } = await readBody(request, body);
+  if (problem) return problem;
   const { id } = await params;
-  if (!getConversation(id)) {
-    return Response.json({ error: "Conversation not found" }, { status: 404 });
-  }
-
-  const body = requestBody.safeParse(await request.json().catch(() => null));
-  if (!body.success) {
-    return Response.json(
-      { error: "Send { text } with 1 to 10,000 characters" },
-      { status: 400 },
-    );
-  }
-
-  return new Response(streamReply(id, body.data.text), {
+  return new Response(streamWords(pickReply(id, data.text, data.scene)), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-store",

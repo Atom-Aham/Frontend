@@ -1,14 +1,44 @@
 /**
  * FAKE example conversations. The people, sources, quotes and prices are all
  * made up. Each one shows a different stage of ATOM's work:
+ * - workshop: a plan that waits for approval, then the main demo (`workshop.ts`)
  * - japan: still working, and asks a question after a while
  * - laptop: waiting for an answer
  * - bakery: still working, after one task failed
  * - exams: finished
  * - flat: finished, after the plan changed halfway
  */
-import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
-import type { Step } from "./live-events";
+import type { Finding, Task, Understanding } from "@atom/contracts";
+import {
+  asked,
+  completed,
+  failed,
+  found,
+  makeFinding as finding,
+  makeTask,
+  progress,
+  started,
+  surfaced,
+  understand,
+  type Patch,
+  type Step,
+} from "./steps";
+import { workshop } from "./workshop";
+
+/** What a new direction does to the work. Reasons are by task or finding id. */
+export type Change = {
+  summary: string;
+  patch: Patch;
+  stop: Record<string, string>;
+  revise: Record<string, string>;
+  /** Anything not mentioned is kept as well. This only gives a better reason. */
+  keep?: Record<string, string>;
+  stale: Record<string, string>;
+  /** What revised tasks find this time, by task id. */
+  finds?: Record<string, Finding>;
+  /** Plays after all that. */
+  then?: Step[];
+};
 
 export type Sample = {
   id: string;
@@ -22,94 +52,32 @@ export type Sample = {
   history: Step[];
   /** Plays once the conversation is open. */
   live: Step[];
+  /** Plays once the user has approved the proposed plan. */
+  afterApproval?: Step[];
   /** Plays once the user has answered a task's question, by task id. */
   afterAnswer: Record<string, Step[]>;
-  /** ATOM's reply to any new message. */
+  /** Words that also count as a new direction here, besides "actually" and such. */
+  changeWords?: RegExp;
+  change?: (text: string) => Change;
+  /** A message for the demo controls to suggest. */
+  tryThis?: string;
+  /** ATOM's reply to any other message. */
   reply: string;
 };
 
-function task(id: string, title: string, instructions: string, agent_kind = "research"): Task {
-  return {
-    id,
-    plan_id: `plan-${id.split("-")[0]}`,
-    title,
-    instructions,
-    depends_on: [],
-    assumption_ids: [],
-    status: "queued",
-    agent_kind,
-  };
-}
-
-function finding(
-  task_id: string,
-  day: string,
-  source: string,
-  summary: string,
-  quote: string,
-): Finding {
-  return {
-    id: `find-${source}`,
-    task_id,
-    summary,
-    evidence: [
-      { quote, source_url: `https://example.com/${source}`, retrieved_at: `${day}T09:30:00Z` },
-    ],
-    assumption_ids: [],
-    validity: "current",
-  };
-}
-
-const started = (task_id: string): Step => ({
-  afterMs: 2000,
-  type: "task.started",
-  payload: { task_id },
-});
-
-const progress = (task_id: string, note: string, status?: TaskStatus): Step => ({
-  afterMs: 2500,
-  type: "task.progress",
-  payload: { task_id, note, status },
-});
-
-const asked = (task_id: string, question: string): Step => ({
-  afterMs: 2500,
-  type: "task.needs_input",
-  payload: { task_id, question },
-});
-
-const completed = (task_id: string): Step => ({
-  afterMs: 3000,
-  type: "task.completed",
-  payload: { task_id },
-});
-
-const failed = (task_id: string, reason: string): Step => ({
-  afterMs: 2500,
-  type: "task.failed",
-  payload: { task_id, reason },
-});
-
-const found = (item: Finding, validity: Finding["validity"] = "current"): Step => ({
-  afterMs: 2500,
-  type: "finding.created",
-  payload: { finding: { ...item, validity } },
-});
+const task = (
+  id: string,
+  title: string,
+  instructions: string,
+  more?: Parameters<typeof makeTask>[4],
+) => makeTask(id, `plan-${id.split("-")[0]}`, title, instructions, more);
 
 /** Moves the budget question from "Still to decide" to "Decided". */
-const budgetDecided = (before: Understanding, question: string): Step => ({
-  afterMs: 1000,
-  type: "understanding.updated",
-  payload: {
-    change: "Plan updated: you told me your budget.",
-    understanding: {
-      ...before,
-      decisions: [...before.decisions, "It fits the budget you told me"],
-      open_questions: before.open_questions.filter((open) => open !== question),
-      version: before.version + 1,
-    },
-  },
-});
+const budgetDecided = (question: string): Step =>
+  understand("Plan updated: you told me your budget.", {
+    addDecisions: ["It fits the budget you told me"],
+    removeQuestions: [question],
+  });
 
 const japanBudget = "How much do you want to spend on a room each night?";
 
@@ -124,6 +92,47 @@ const japanUnderstanding: Understanding = {
   ],
   version: 1,
 };
+
+function changeJapan(text: string): Change {
+  // "make it 3 days, not 5" means 3: the first number counts.
+  const days = Number(/\b(\d+)\s*-?\s*days?\b/i.exec(text)?.[1]) || null;
+  const isShorter = days !== null && days < 10;
+  return {
+    summary: days
+      ? `The trip is ${days} ${days === 1 ? "day" : "days"} now, so I changed the plan.`
+      : "I changed the plan to fit what you just told me.",
+    patch: days
+      ? {
+          goal: `Plan a ${days}-day first trip to Japan for two people in April.`,
+          removeDecisions: ["It's ten days in April", "Three places to stay at most"],
+          addDecisions: [`It's ${days} ${days === 1 ? "day" : "days"} in April`],
+        }
+      : { addDecisions: [`You said: ${text}`] },
+    stop: { "japan-train": "Which ticket is best depends on the new route." },
+    revise: {
+      "japan-route": "Looking for a route that fits the new plan.",
+      "japan-plan": "Writing it again for the new route.",
+    },
+    keep: { "japan-stay": "You still need rooms for two near a station." },
+    stale: {
+      "find-first-trip-routes": days
+        ? `It was about ten days, and the trip is ${days} now.`
+        : "It was about the old plan.",
+      "find-rail-pass-guide": "It was about the old route.",
+    },
+    finds: isShorter
+      ? {
+          "japan-route": finding(
+            "japan-route",
+            "2026-12-09",
+            "short-trip-routes",
+            "On a short trip, Tokyo and one day trip are enough.",
+            "Every hotel change costs you half a day.",
+          ),
+        }
+      : undefined,
+  };
+}
 
 const japan: Sample = {
   id: "japan",
@@ -140,10 +149,10 @@ const japan: Sample = {
   ],
   understanding: japanUnderstanding,
   tasks: [
-    task("japan-route", "Compare routes", "Find routes with no more than three stops."),
+    task("japan-route", "Compare routes", "Find routes with no more than three stops.", { assumption_ids: ["asm-japan-mix"] }),
     task("japan-stay", "Find places to stay", "Look for rooms for two, close to a station."),
-    task("japan-train", "Check train tickets", "Compare a rail pass with single tickets."),
-    task("japan-plan", "Draft the daily plan", "Write a relaxed plan for all ten days.", "writing"),
+    task("japan-train", "Check train tickets", "Compare a rail pass with single tickets.", { assumption_ids: ["asm-japan-train"], depends_on: ["japan-route"] }),
+    task("japan-plan", "Draft the daily plan", "Write a relaxed plan for every day.", { agent_kind: "writing", depends_on: ["japan-route", "japan-stay"] }),
   ],
   history: [
     started("japan-route"),
@@ -154,6 +163,7 @@ const japan: Sample = {
         "first-trip-routes",
         "Tokyo, Kanazawa and Kyoto fit well into ten days.",
         "Three bases leave time to slow down.",
+        ["asm-japan-mix"],
       ),
     ),
     completed("japan-route"),
@@ -169,14 +179,20 @@ const japan: Sample = {
         "rail-pass-guide",
         "Single tickets cost less than a rail pass for this route.",
         "A pass only pays off with several long trips a week.",
+        ["asm-japan-train"],
       ),
+    ),
+    surfaced(
+      "find-rail-pass-guide",
+      "asm-japan-train",
+      "You'll buy the tickets first, so this is the moment to decide.",
     ),
     completed("japan-train"),
     asked("japan-stay", japanBudget),
   ],
   afterAnswer: {
     "japan-stay": [
-      budgetDecided(japanUnderstanding, japanBudget),
+      budgetDecided(japanBudget),
       progress("japan-stay", "Looking for rooms that match your answer", "running"),
       found(
         finding(
@@ -193,6 +209,9 @@ const japan: Sample = {
       completed("japan-plan"),
     ],
   },
+  changeWords: /\b\d+\s*-?\s*days?\b/i,
+  change: changeJapan,
+  tryThis: "Actually, make it 5 days, not 10",
   reply: "Thanks, I've noted that for your trip. I'll use it while I plan the rest.",
 };
 
@@ -225,9 +244,9 @@ const laptop: Sample = {
   ],
   understanding: laptopUnderstanding,
   tasks: [
-    task("laptop-needs", "List what matters", "Turn your needs into a checklist.", "planning"),
+    task("laptop-needs", "List what matters", "Turn your needs into a checklist.", { agent_kind: "planning" }),
     task("laptop-reviews", "Read student reviews", "Find what students like and dislike."),
-    task("laptop-compare", "Compare three laptops", "Compare weight, battery and price."),
+    task("laptop-compare", "Compare three laptops", "Compare weight, battery and price.", { assumption_ids: ["asm-laptop-games", "asm-laptop-new"], depends_on: ["laptop-needs", "laptop-reviews"] }),
   ],
   history: [
     started("laptop-needs"),
@@ -258,7 +277,7 @@ const laptop: Sample = {
   live: [],
   afterAnswer: {
     "laptop-compare": [
-      budgetDecided(laptopUnderstanding, laptopBudget),
+      budgetDecided(laptopBudget),
       progress("laptop-compare", "1 of 3 laptops checked", "running"),
       progress("laptop-compare", "3 of 3 laptops checked"),
       found(
@@ -268,7 +287,13 @@ const laptop: Sample = {
           "light-laptop-test",
           "The lightest of the three also lasts the longest: 14 hours.",
           "It ran for 14 hours and 10 minutes in our writing test.",
+          ["asm-laptop-new"],
         ),
+      ),
+      surfaced(
+        "find-light-laptop-test",
+        "asm-laptop-new",
+        "It matches what you said matters most, so you may be ready to choose.",
       ),
       completed("laptop-compare"),
     ],
@@ -302,9 +327,9 @@ const bakery: Sample = {
   },
   tasks: [
     task("bakery-examples", "Study other bakery websites", "Note what the best ones share."),
-    task("bakery-builders", "Compare website builders", "Find ones with a free order form."),
+    task("bakery-builders", "Compare website builders", "Find ones with a free order form.", { assumption_ids: ["asm-bakery-code"] }),
     task("bakery-name", "Check the web address", "See if the bakery's name is still free."),
-    task("bakery-text", "Draft the text", "Write the home page, menu and order page.", "writing"),
+    task("bakery-text", "Draft the text", "Write the home page, menu and order page.", { agent_kind: "writing", assumption_ids: ["asm-bakery-phone"], depends_on: ["bakery-examples"] }),
   ],
   history: [
     started("bakery-examples"),
@@ -334,7 +359,13 @@ const bakery: Sample = {
         "website-builder-test",
         "Two of the five builders include a free order form.",
         "Forms are part of the free plan, up to 50 orders a month.",
+        ["asm-bakery-code"],
       ),
+    ),
+    surfaced(
+      "find-website-builder-test",
+      "asm-bakery-code",
+      "The website can't be built until you choose a builder.",
     ),
     completed("bakery-builders"),
     progress("bakery-text", "Menu and order page written"),
@@ -377,8 +408,8 @@ const exams: Sample = {
   },
   tasks: [
     task("exams-methods", "Find what works", "Look for study methods with good evidence."),
-    task("exams-topics", "List the topics", "Sort the topics by how hard they are.", "planning"),
-    task("exams-plan", "Make the weekly plan", "Spread the topics over five weeks.", "planning"),
+    task("exams-topics", "List the topics", "Sort the topics by how hard they are.", { agent_kind: "planning", assumption_ids: ["asm-exams-papers"] }),
+    task("exams-plan", "Make the weekly plan", "Spread the topics over five weeks.", { agent_kind: "planning", depends_on: ["exams-methods", "exams-topics"] }),
   ],
   history: [
     started("exams-methods"),
@@ -445,16 +476,16 @@ const flat: Sample = {
     version: 2,
   },
   tasks: [
-    task("flat-areas", "Compare areas", "Compare rent, noise and internet speed."),
-    task("flat-travel", "Check travel times", "Measure the trip to the office from each area."),
-    task("flat-checklist", "Write a moving checklist", "List what to do in four weeks.", "writing"),
+    task("flat-areas", "Compare areas", "Compare rent, noise and internet speed.", { assumption_ids: ["asm-flat-internet"] }),
+    task("flat-travel", "Check travel times", "Measure the trip to the office from each area.", { assumption_ids: ["asm-flat-office"] }),
+    task("flat-checklist", "Write a moving checklist", "List what to do in four weeks.", { agent_kind: "writing" }),
   ],
   history: [
     started("flat-areas"),
     found(flatsNearOffice),
     started("flat-travel"),
     progress("flat-travel", "Stopped because you work from home now.", "cancelled"),
-    found(flatsNearOffice, "stale"),
+    found(flatsNearOffice, "You work from home now, so it doesn't need to be close."),
     progress("flat-areas", "Looking at quieter areas now"),
     found(
       finding(
@@ -463,6 +494,7 @@ const flat: Sample = {
         "internet-by-area",
         "The north side is quiet and has fast internet.",
         "Fibre reaches nine out of ten homes north of the river.",
+        ["asm-flat-internet"],
       ),
     ),
     completed("flat-areas"),
@@ -476,4 +508,4 @@ const flat: Sample = {
 };
 
 /** Newest first. */
-export const samples: Sample[] = [japan, laptop, bakery, exams, flat];
+export const samples: Sample[] = [workshop, japan, laptop, bakery, exams, flat];

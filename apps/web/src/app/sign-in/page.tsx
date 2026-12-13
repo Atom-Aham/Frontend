@@ -4,7 +4,7 @@ import { BlackHole } from "@/components/atom/black-hole";
 import { Logo } from "@/components/atom/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { NEW_CONVERSATION_ID } from "@/mocks";
+import { NEW_CONVERSATION_PATH } from "@/lib/paths";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -24,7 +24,7 @@ export default function SignInPage() {
         Chat about your goal while ATOM does the research in the background.
       </p>
       <Link
-        href={`/c/${NEW_CONVERSATION_ID}`}
+        href={NEW_CONVERSATION_PATH}
         className={cn(buttonVariants(), "mt-8 h-11 w-full max-w-xs text-base")}
       >
         Sign in

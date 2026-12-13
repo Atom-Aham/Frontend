@@ -40,10 +40,13 @@ const tabContentStyle =
 export function DetailsPanel({
   id,
   state,
+  isConnected,
   children,
 }: {
   id: string;
   state: ConversationState;
+  /** False while live updates can't get through. */
+  isConnected: boolean;
   /** Shown below the tabs. */
   children?: React.ReactNode;
 }) {
@@ -68,6 +71,11 @@ export function DetailsPanel({
       <p role="status" className="sr-only">
         {state.activity[0]?.text}
       </p>
+      {!isConnected && (
+        <p role="alert" className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm">
+          Live updates stopped. Trying to reconnect…
+        </p>
+      )}
       <Tabs value={tab} onValueChange={(value) => changeTab(value as Tab)} className="gap-4 lg:min-h-0 lg:flex-1">
         <TabsList className="w-full shrink-0 bg-foreground/6 group-data-horizontal/tabs:h-13 lg:group-data-horizontal/tabs:h-9">
           <TabsTrigger value="work">

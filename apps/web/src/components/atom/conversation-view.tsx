@@ -1,52 +1,116 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+import type { ConversationDetail } from "@atom/contracts";
 import { ChatPanel } from "@/components/atom/chat-panel";
 import { DemoControls } from "@/components/atom/demo-controls";
 import { DetailsPanel } from "@/components/atom/details-panel";
-import { mockEventSource } from "@/lib/events/mock-event-source";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { engine, usesMocks } from "@/lib/engine";
 import { useConversationEvents } from "@/lib/events/use-conversation-events";
+import { NEW_CONVERSATION_PATH } from "@/lib/paths";
 import { flare, prefersLessMotion, setWorking } from "@/lib/space";
-import { NEW_CONVERSATION_ID, type ConversationDetail } from "@/mocks";
-import { storyScripts } from "@/mocks/stories";
+import { useChat } from "@/lib/use-chat";
+import { cn } from "@/lib/utils";
 
-const isDevelopment = process.env.NODE_ENV === "development";
+const showDemoControls = process.env.NODE_ENV === "development" && usesMocks;
 
-/** The chat and ATOM's work, side by side, fed by the same live updates. */
-export function ConversationView({ detail }: { detail: ConversationDetail }) {
-  // A new key makes React start over: chat, tasks and the demo story.
+const emptyConversation: ConversationDetail = {
+  conversation: { id: "", user_id: "", title: "New conversation", created_at: "" },
+  messages: [],
+  understanding: null,
+  tasks: [],
+  findings: [],
+  history: [],
+};
+
+type Loading =
+  | { status: "loading" | "missing" | "failed" }
+  | { status: "ready"; detail: ConversationDetail };
+
+type Props = {
+  /** Null until a new conversation gets its first message. */
+  conversationId: string | null;
+  title: string | undefined;
+  /** Saves a new conversation, and gives back its id. */
+  onCreate: (firstMessage: string) => Promise<string>;
+};
+
+/** Opens one conversation: its chat and ATOM's work, as they were left. */
+export function ConversationView({ conversationId, title, onCreate }: Props) {
+  const [loading, setLoading] = useState<Loading>(
+    conversationId ? { status: "loading" } : { status: "ready", detail: emptyConversation },
+  );
+  // Counts up to make React start over.
   const [run, setRun] = useState(0);
-  const { id } = detail.conversation;
 
-  // Next.js keeps recent pages alive in the background, with their messages.
-  // That suits a saved conversation, but a new one should always open empty.
-  useLayoutEffect(() => {
-    if (id !== NEW_CONVERSATION_ID) return;
-    return () => setRun((current) => current + 1);
-  }, [id]);
+  const isLoading = loading.status === "loading";
+  useEffect(() => {
+    if (!isLoading || !conversationId) return;
+    let isCurrent = true;
+    engine.loadConversation(conversationId).then(
+      (detail) =>
+        isCurrent && setLoading(detail ? { status: "ready", detail } : { status: "missing" }),
+      () => isCurrent && setLoading({ status: "failed" }),
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [isLoading, conversationId]);
 
-  function restart() {
-    mockEventSource.restart(id);
+  function openAgain() {
+    setLoading({ status: "loading" });
     setRun(run + 1);
   }
 
-  return <LiveConversation key={run} detail={detail} onRestart={restart} />;
+  if (loading.status === "ready") {
+    return (
+      <OpenConversation
+        key={run}
+        detail={loading.detail}
+        conversationId={conversationId}
+        title={title ?? loading.detail.conversation.title}
+        onCreate={onCreate}
+        onOpenAgain={openAgain}
+      />
+    );
+  }
+  if (isLoading) return <Skeleton />;
+  return loading.status === "failed" ? (
+    <Problem
+      title="This conversation didn't open"
+      text="ATOM can't be reached right now. Check your connection and try again."
+    >
+      <Button className="h-11 px-5 text-base" onClick={openAgain}>
+        Try again
+      </Button>
+    </Problem>
+  ) : (
+    <Problem
+      title="This conversation doesn't exist"
+      text="The link may be wrong, or the conversation was saved on another device."
+    >
+      <Link href={NEW_CONVERSATION_PATH} className={cn(buttonVariants(), "h-11 px-5 text-base")}>
+        Start a new conversation
+      </Link>
+    </Problem>
+  );
 }
 
-function LiveConversation({
+function OpenConversation({
   detail,
-  onRestart,
-}: {
-  detail: ConversationDetail;
-  onRestart: () => void;
-}) {
-  const { conversation } = detail;
-  const script = storyScripts.get(conversation.id);
+  conversationId,
+  title,
+  onCreate,
+  onOpenAgain,
+}: Props & { detail: ConversationDetail; title: string; onOpenAgain: () => void }) {
   const detailsId = useId();
-  const state = useConversationEvents(detail);
-  const questions = state.tasks
-    .filter((task) => task.status === "needs_input")
-    .map((task) => ({ id: task.id, title: task.title, text: state.notes[task.id] ?? "" }));
+  const { state, isConnected } = useConversationEvents(detail, conversationId);
+  const chat = useChat({
+    saved: detail.messages,
+    getConversationId: async (text) => conversationId ?? onCreate(text),
+  });
 
   // While tasks run, the black hole is busier.
   const isWorking = state.tasks.some((task) => task.status === "running");
@@ -58,22 +122,55 @@ function LiveConversation({
   return (
     <>
       <FindingStar count={state.findings.length} />
-      <ChatPanel
-        conversationId={conversation.id}
-        title={conversation.title}
-        messages={detail.messages}
-        questions={questions}
-        detailsId={detailsId}
-        onUserMessage={(text) => mockEventSource.handleUserMessage(text)}
-      />
-      <DetailsPanel id={detailsId} state={state}>
-        {isDevelopment && script && (
-          <DemoControls onRestart={onRestart}>
-            {script.planChange && <p>To change the plan, send: {script.planChange.example}</p>}
-          </DemoControls>
+      <ChatPanel title={title} chat={chat} state={state} detailsId={detailsId} />
+      <DetailsPanel id={detailsId} state={state} isConnected={isConnected}>
+        {showDemoControls && conversationId && (
+          <DemoControls conversationId={conversationId} onRestart={onOpenAgain} />
         )}
       </DetailsPanel>
     </>
+  );
+}
+
+/** Takes the place of the chat and the work while they load. */
+function Skeleton() {
+  return (
+    <div
+      role="status"
+      className="contents [&>div]:animate-in [&>div]:delay-400 [&>div]:duration-300 [&>div]:fill-mode-both [&>div]:fade-in"
+    >
+      <span className="sr-only">Opening conversation</span>
+      {["w-full max-w-2xl mx-auto", "w-full"].map((width, index) => (
+        <div key={width} aria-hidden="true" className={cn("p-6", index === 1 && "bg-sidebar")}>
+          <div className={cn("space-y-4 motion-safe:animate-pulse", width)}>
+            {["w-2/5", "w-full", "w-4/5", "w-3/5"].map((line) => (
+              <div key={line} className={cn("h-5 rounded-md bg-foreground/8", line)} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Problem({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      role="alert"
+      className="flex flex-1 flex-col items-center justify-center px-4 py-16 text-center lg:col-span-2"
+    >
+      <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+      <p className="mt-2 mb-8 max-w-sm text-balance text-muted-foreground">{text}</p>
+      {children}
+    </section>
   );
 }
 

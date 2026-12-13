@@ -5,6 +5,7 @@ import { ArrowUp, LoaderCircle, Mic, Paperclip, Square, X } from "lucide-react";
 import { AddMenu } from "@/components/atom/add-menu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { usesMocks } from "@/lib/engine";
 import { useDictation } from "@/lib/use-dictation";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +58,7 @@ export function Composer({
   }
 
   let placeholder = "Message ATOM";
-  let note = "This is a preview. Replies are pretend, and new messages aren't saved.";
+  let note = !usesMocks ? "ATOM can make mistakes. Check what matters." : "This is a preview. Replies are pretend, and chats are saved only in this browser.";
   if (files.length > 0) {
     placeholder = "What should ATOM do with this?";
     note = "This is a preview. Your files stay on your device, and ATOM can't read them yet.";
