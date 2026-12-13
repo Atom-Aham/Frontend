@@ -11,6 +11,10 @@ import { flare } from "@/lib/space";
  *
  * The black hole is found by `[data-black-hole]`. Everything rests while the
  * tab is hidden; people who asked for less motion get one still picture.
+ *
+ * Space is calm (dimmer, fewer rocks and shooting stars, nothing swallowed) unless
+ * the page has an element marked `[data-space-full]`, such as the big black hole
+ * on sign-in or on an empty chat. That keeps it quiet behind a conversation.
  */
 export function SpaceScene() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -113,6 +117,13 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
   // about to be swallowed. Add ?swallow=1 to the address to see it every 2 seconds.
   const swallowEvery = new URLSearchParams(window.location.search).has("swallow") ? 2 : 6;
   let nextSwallow = 1.5;
+  /** Quieter behind a conversation; see the note at the top. */
+  let isCalm = false;
+  function checkCalm() {
+    const wasCalm = isCalm;
+    isCalm = !document.querySelector("[data-space-full]");
+    if (isCalm !== wasCalm) canvas.style.opacity = isCalm ? "0.55" : "";
+  }
   let frame = 0;
   let last = performance.now();
 
@@ -356,6 +367,8 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
 
     // Asteroids, lit from the hole's glowing disk.
     for (let i = 0; i < rocks.length; i++) {
+      // Calm space keeps only a few rocks, and none are pulled in.
+      if (isCalm && i >= 3 && !rocks[i].orbit) continue;
       const rock = rocks[i];
       if (rock.orbit && hole.radius) {
         const o = rock.orbit;
@@ -411,7 +424,7 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
 
     // Now and then a shooting star.
     nextSwallow -= seconds;
-    if (nextSwallow <= 0 && hole.radius) {
+    if (nextSwallow <= 0 && hole.radius && !isCalm) {
       nextSwallow = swallowEvery * (0.85 + random() * 0.3);
       // Catch the rock drifting nearest the black hole, if it's on screen;
       // otherwise bring one in close first.
@@ -434,7 +447,7 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
 
     nextStreak -= seconds;
     if (nextStreak <= 0) {
-      nextStreak = 2 + random() * 2;
+      nextStreak = isCalm ? 6 + random() * 6 : 2 + random() * 2;
       // Sometimes two at once.
       const count = random() < 0.25 ? 2 : 1;
       for (let i = 0; i < count; i++) {
@@ -735,7 +748,11 @@ function startSpace(canvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement) {
 
   resize();
   // The black hole's place can settle after fonts and pictures load.
-  const settle = setInterval(findHole, 500);
+  checkCalm();
+  const settle = setInterval(() => {
+    findHole();
+    checkCalm();
+  }, 500);
   window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", onVisibility);
   if (isStill) draw(performance.now());

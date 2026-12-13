@@ -149,7 +149,7 @@ export function ChatPanel({
       >
         {isEmpty ? (
           <div className="flex animate-in flex-col items-center justify-center text-center duration-700 fade-in motion-reduce:animate-none">
-            <BlackHole sizes="(min-width: 640px) 576px, 110vw" className="-my-4 w-[110vw] sm:w-144 lg:w-[min(36rem,100%+3rem,60dvh)]" />
+            <BlackHole isFull sizes="(min-width: 640px) 576px, 110vw" className="-my-4 w-[110vw] sm:w-144 lg:w-[min(36rem,100%+3rem,60dvh)]" />
             <h2 className="text-2xl font-semibold tracking-tight">What are you working on?</h2>
             <p className="mt-2 max-w-md text-balance text-muted-foreground">
               Tell ATOM your goal. It will split up the work and show you what it finds.

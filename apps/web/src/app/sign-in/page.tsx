@@ -20,6 +20,7 @@ export default function SignInPage() {
       />
       <Logo animated className="text-2xl" />
       <BlackHole
+        isFull
         sizes="(min-width: 640px) 608px, 130vw"
         className="-my-6 w-[130vw] sm:w-152"
       />

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { Conversation } from "@atom/contracts";
 import { ConversationSidebar } from "@/components/atom/conversation-sidebar";
+import { SpaceScene } from "@/components/atom/space-scene";
 import { ConversationView } from "@/components/atom/conversation-view";
 import { engine } from "@/lib/engine";
 import { createId } from "@/lib/id";
@@ -62,6 +63,7 @@ export function ConversationApp() {
 
   return (
     <main className="flex flex-1 flex-col lg:grid lg:h-dvh lg:flex-none lg:overflow-hidden lg:grid-cols-[15rem_minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
+      <SpaceScene />
       <ConversationSidebar
         conversations={conversations}
         hasFailed={hasFailed}

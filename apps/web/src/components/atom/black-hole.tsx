@@ -12,7 +12,16 @@ import picture from "../../../public/black-hole.webp";
  * If the device can't draw the moving one, the picture stays and its glow pulses.
  * If the user asked their device for less motion, the picture stays still.
  */
-export function BlackHole({ className, sizes }: { className?: string; sizes: string }) {
+export function BlackHole({
+  className,
+  sizes,
+  isFull = false,
+}: {
+  className?: string;
+  sizes: string;
+  /** The page's main black hole: space around it is at its liveliest. */
+  isFull?: boolean;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState(false);
 
@@ -44,6 +53,7 @@ export function BlackHole({ className, sizes }: { className?: string; sizes: str
       ref={container}
       aria-hidden="true"
       data-black-hole=""
+      data-space-full={isFull ? "" : undefined}
       className={cn("pointer-events-none relative max-w-none select-none", className)}
     >
       {/* A picture that is already blurred. Blurring it live makes zooming stutter. */}
