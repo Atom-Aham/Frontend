@@ -208,8 +208,16 @@ function HeroVideo() {
       if (document.hidden) v.pause();
       else void v.play().catch(() => {});
     };
+    // If the browser held back autoplay, start on the first click or key press.
+    const onFirstTouch = () => void video.current?.play().catch(() => {});
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pointerdown", onFirstTouch, { once: true });
+    window.addEventListener("keydown", onFirstTouch, { once: true });
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pointerdown", onFirstTouch);
+      window.removeEventListener("keydown", onFirstTouch);
+    };
   }, [canMove]);
 
   return (
@@ -228,9 +236,11 @@ function HeroVideo() {
           onPlaying={() => setIsPlaying(true)}
         >
           <source src="/landing/hero-phone.webm" type="video/webm" media="(max-width: 900px)" />
-          {/* H.264 first on computers: graphics cards play it smoothly. The big
-              webm stuttered (shown at well under 1 frame a second in tests). */}
-          <source src="/landing/hero.mp4" type="video/mp4" />
+          {/* H.264 first on computers: every browser and graphics card plays it.
+              The original (hero.mp4) is HEVC, which some browsers can't play, so
+              it showed only the still picture. */}
+          <source src="/landing/hero-hq.mp4" type='video/mp4; codecs="avc1.640029"' />
+          <source src="/landing/hero.mp4" type='video/mp4; codecs="hvc1.1.6.L120.90"' />
           <source src={HERO_VIDEO_FALLBACK} type="video/mp4" />
         </video>
       )}
