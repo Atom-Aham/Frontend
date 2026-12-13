@@ -62,7 +62,7 @@ The real side is written but has never run against a real engine.
 
 ## Real sign-in
 
-Put the real Project URL and Publishable key in `.env.local`, then restart. While they still say `your-`, the site keeps the pretend sign-in and says so on the sign-in page.
+Put the real Project URL and Publishable key in `.env.local`, then restart. While they still say `your-`, the sign-in page works in demo mode: it shows every step but sends no email, and any email signs you in.
 
 With real values, the sign-in page offers an email link and Google. Conversations open only for signed-in users, and after signing in they return to the page they wanted.
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { endDemoSession } from "@/lib/supabase/demo-session";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
  * the session first.
  */
 export function SignOutLink({ className }: { className?: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,13 +42,12 @@ export function SignOutLink({ className }: { className?: string }) {
         aria-label={email ? `Sign out ${email}` : undefined}
         className={cn(className)}
         onClick={async (event) => {
-          const supabase = getSupabase();
-          if (!supabase) return;
           event.preventDefault();
+          endDemoSession();
           // Only here. Other devices stay signed in.
-          await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-          router.push("/sign-in");
-          router.refresh();
+          await getSupabase()?.auth.signOut({ scope: "local" }).catch(() => {});
+          // A fresh page load, so nothing of this user stays in memory.
+          window.location.replace("/sign-in");
         }}
       >
         Sign out

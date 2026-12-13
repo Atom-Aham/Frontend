@@ -1,18 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { DEMO_COOKIE } from "@/lib/supabase/demo-session";
 import { safeNextPath } from "@/lib/supabase/next-path";
 import { supabaseSettings } from "@/lib/supabase/settings";
 
 /**
  * Runs before a conversation or the sign-in page opens. Keeps the user signed
  * in, sends everyone else to sign in, and sends signed-in users past the
- * sign-in page. Does nothing while sign-in is pretend.
+ * sign-in page. The pretend sign-in works the same way, with its own cookie.
  *
  * This is only a signpost. The engine and the database have to check who is
  * asking as well.
  */
 export async function proxy(request: NextRequest) {
-  if (!supabaseSettings) return NextResponse.next();
+  if (!supabaseSettings) {
+    return route(request, NextResponse.next(), request.cookies.has(DEMO_COOKIE));
+  }
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(supabaseSettings.url, supabaseSettings.key, {
@@ -29,7 +32,10 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  const isSignedIn = !!data?.claims;
+  return route(request, response, !!data?.claims);
+}
+
+function route(request: NextRequest, response: NextResponse, isSignedIn: boolean) {
   const { pathname, search, searchParams } = request.nextUrl;
 
   if (pathname === "/sign-in") {
@@ -37,6 +43,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), request.url));
   }
   if (isSignedIn) return response;
+  if (pathname === "/") return NextResponse.redirect(new URL("/sign-in", request.url));
 
   // Come back to this page after signing in.
   const signIn = new URL("/sign-in", request.url);
@@ -44,4 +51,4 @@ export async function proxy(request: NextRequest) {
   return NextResponse.redirect(signIn);
 }
 
-export const config = { matcher: ["/c/:path*", "/sign-in"] };
+export const config = { matcher: ["/", "/c/:path*", "/sign-in"] };

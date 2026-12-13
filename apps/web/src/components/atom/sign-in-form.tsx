@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getSupabase } from "@/lib/supabase/client";
+import { startDemoSession } from "@/lib/supabase/demo-session";
 import { safeNextPath } from "@/lib/supabase/next-path";
 
 /** How long to wait before sending another link. Supabase limits them too. */
@@ -17,8 +18,12 @@ const linkProblems: Record<string, string> = {
 
 type Status = "idle" | "sending" | "sent" | "google";
 
-/** Real sign-in: an emailed link, so there is no password, or a Google account. */
-export function SignInForm() {
+/**
+ * Sign in with an emailed link, so there is no password, or a Google account.
+ * In the demo nothing is sent: it only shows the steps, then opens the chat.
+ */
+export function SignInForm({ isDemo }: { isDemo: boolean }) {
+  const router = useRouter();
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const [email, setEmail] = useState("");
@@ -43,6 +48,11 @@ export function SignInForm() {
     return () => clearTimeout(timer);
   }, [waitSeconds]);
 
+  function enterDemo() {
+    startDemoSession();
+    router.push(next);
+  }
+
   const callback = `/auth/callback?next=${encodeURIComponent(next)}`;
 
   async function sendLink() {
@@ -53,6 +63,13 @@ export function SignInForm() {
     }
     setProblem(null);
     setStatus("sending");
+    if (isDemo) {
+      // Looks like sending, but nothing leaves this computer.
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      setStatus("sent");
+      setWaitSeconds(RESEND_SECONDS);
+      return;
+    }
     try {
       const result = await getSupabase()?.auth.signInWithOtp({
         email: address,
@@ -81,6 +98,11 @@ export function SignInForm() {
   async function signInWithGoogle() {
     setProblem(null);
     setStatus("google");
+    if (isDemo) {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      enterDemo();
+      return;
+    }
     // Leaves this page for Google, then comes back through the callback.
     const result = await getSupabase()
       ?.auth.signInWithOAuth({
@@ -108,6 +130,11 @@ export function SignInForm() {
           We sent a link to <span className="text-foreground">{email.trim()}</span>. Open it in this
           browser to sign in.
         </p>
+        {isDemo && (
+          <Button className="h-11 w-full text-base" onClick={enterDemo}>
+            Open the sign-in link (demo)
+          </Button>
+        )}
         <Button
           variant="outline"
           className="h-11 w-full"
