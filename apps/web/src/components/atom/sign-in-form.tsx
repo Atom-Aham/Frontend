@@ -133,20 +133,20 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
 
   if (status === "sent") {
     return (
-      <div role="status" className="mt-8 w-full space-y-3">
+      <div role="status" className="mt-8 w-full max-w-xs space-y-3">
         <p className="font-medium">Check your email</p>
         <p className="text-muted-foreground">
           We sent a link to <span className="text-foreground">{email.trim()}</span>. Open it in this
           browser to sign in.
         </p>
         {isDemo && (
-          <Button className="btn-metal h-11 w-full text-base" onClick={enterDemo}>
+          <Button className="h-11 w-full text-base" onClick={enterDemo}>
             Open the sign-in link (demo)
           </Button>
         )}
         <Button
           variant="outline"
-          className="btn-glass h-11 w-full"
+          className="h-11 w-full"
           disabled={waitSeconds > 0}
           onClick={() => void sendLink()}
         >
@@ -169,7 +169,7 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
 
   const isBusy = status !== "idle";
   return (
-    <div className="mt-8 w-full space-y-3">
+    <div className="mt-8 w-full max-w-xs space-y-3">
       <form
         noValidate
         className="space-y-3"
@@ -185,9 +185,9 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
           placeholder="Your email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="h-11 bg-black/40 text-center"
+          className="h-11 text-center"
         />
-        <Button type="submit" className="btn-metal h-11 w-full text-base" disabled={isBusy || !email.trim() || waitSeconds > 0}>
+        <Button type="submit" className="h-11 w-full text-base" disabled={isBusy || !email.trim() || waitSeconds > 0}>
           {status === "sending"
             ? "Sending…"
             : waitSeconds > 0
@@ -202,7 +202,7 @@ export function SignInForm({ isDemo }: { isDemo: boolean }) {
       </div>
       <Button
         variant="outline"
-        className="btn-glass h-11 w-full text-base"
+        className="h-11 w-full text-base"
         disabled={isBusy}
         onClick={() => void signInWithGoogle()}
       >
