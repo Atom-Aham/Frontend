@@ -4,11 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy, Paperclip, Square, Volume2 } from "lucide-react";
 import type { Finding, Message } from "@atom/contracts";
 import { BlackHole } from "@/components/atom/black-hole";
+import { ChangeCard } from "@/components/atom/change-card";
 import { Composer } from "@/components/atom/composer";
 import { PlanCard } from "@/components/atom/plan-card";
 import { SurfacedCard } from "@/components/atom/surfaced-card";
 import { Button } from "@/components/ui/button";
-import type { ConversationState, PlanItem, Surfaced } from "@/lib/events/reducer";
+import type { Change, ConversationState, PlanItem, Surfaced } from "@/lib/events/reducer";
 import { prefersLessMotion, setThinking } from "@/lib/space";
 import type { Chat } from "@/lib/use-chat";
 import { cn } from "@/lib/utils";
@@ -169,6 +170,13 @@ export function ChatPanel({
               return (
                 <li key={item.id}>
                   {item.kind === "plan" && <PlanCard item={item.value} />}
+                  {item.kind === "change" && (
+                    <ChangeCard
+                      change={item.value}
+                      tasks={state.tasks}
+                      findings={state.findings}
+                    />
+                  )}
                   {item.kind === "finding" && conversationId && (
                     <SurfacedCard
                       conversationId={conversationId}
@@ -265,6 +273,7 @@ type TimelineItem = { id: string; created_at: string } & (
   | { kind: "message"; value: Message }
   | { kind: "plan"; value: PlanItem }
   | { kind: "finding"; value: Surfaced; finding: Finding }
+  | { kind: "change"; value: Change }
 );
 
 /** Messages and cards together, oldest first. */
@@ -285,6 +294,12 @@ function toTimeline(messages: Message[], state: ConversationState): TimelineItem
       const { findingId: id, created_at } = value;
       return finding ? { kind: "finding" as const, id, created_at, value, finding } : [];
     }),
+    ...state.changes.map((value) => ({
+      kind: "change" as const,
+      id: value.id,
+      created_at: value.created_at,
+      value,
+    })),
   ];
   return items.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
