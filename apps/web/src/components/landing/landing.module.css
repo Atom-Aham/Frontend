@@ -781,3 +781,24 @@
     width: 100%;
   }
 }
+
+/* On computers the logo and headline sit in the very middle of the screen,
+   with the buttons just below them. */
+@media (min-width: 901px) {
+  .hero {
+    align-items: center;
+    /* The bar of notes at the bottom is a little taller than the header. */
+    padding-bottom: 26px;
+  }
+
+  .hero-copy {
+    position: relative;
+  }
+
+  .hero-actions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+  }
+}
