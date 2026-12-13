@@ -48,4 +48,6 @@ env
 ~$*
 
 # The landing video and its picture. Kept off GitHub until the MotionSites licence is checked.
-/public/landing/
+/public/landing/*
+# Pictures of the ATOM app itself, for the landing page. These are ours.
+!/public/landing/sections/
