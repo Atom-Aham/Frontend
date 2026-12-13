@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { flare } from "@/lib/space";
 
 /**
  * Deep space behind the sign-in page, drawn on one canvas: three layers of
@@ -35,6 +36,10 @@ type Rock = {
   x: number; y: number; vx: number; vy: number; size: number;
   angle: number; spin: number; shape: number[]; depth: number;
   craters: [number, number, number][];
+  /** Caught by the black hole: it will be pulled in and swallowed. */
+  doomed: boolean;
+  /** Shrinks towards 0 as a doomed rock falls in. */
+  scale: number;
 };
 type Streak = {
   x: number; y: number; vx: number; vy: number; age: number; life: number; length: number;
@@ -133,14 +138,37 @@ function startSpace(canvas: HTMLCanvasElement) {
 
   function newRock(index: number, anywhere: boolean): Rock {
     const depth = 0.35 + random() * 0.65;
-    const fromLeft = random() < 0.5;
-    // A couple drift past the black hole; the rest anywhere. None shows over the form.
-    const nearHole = index < 2 && hole.radius > 0;
+    const speed = (10 + random() * 22) * depth;
+    let x: number;
+    let y: number;
+    let vx: number;
+    let vy: number;
+    let doomed: boolean;
+    if (anywhere && index < 3 && hole.radius > 0) {
+      // Three start close to the black hole, above or beside it, and get pulled in.
+      const angle = -Math.PI * (0.05 + random() * 0.9);
+      const distance = hole.radius * (3.2 + random() * 2.5);
+      x = hole.x + Math.cos(angle) * distance;
+      y = hole.y + Math.sin(angle) * distance * 0.8;
+      vx = -Math.sin(angle) * speed;
+      vy = Math.cos(angle) * speed * 0.5;
+      doomed = true;
+    } else {
+      // Everything else comes in from any side of the screen, or is already on it.
+      const side = Math.floor(random() * 4);
+      x = anywhere ? random() * width : side === 0 ? -80 : side === 1 ? width + 80 : random() * width;
+      y = anywhere ? random() * height : side === 2 ? -80 : side === 3 ? height + 80 : random() * height;
+      // About one in four heads for the black hole and is swallowed; the rest just drift past.
+      doomed = hole.radius > 0 && random() < 0.25;
+      const targetX = doomed ? hole.x : width * (0.1 + random() * 0.8);
+      const targetY = doomed ? hole.y : height * (0.1 + random() * 0.8);
+      const aim = Math.atan2(targetY - y, targetX - x) + (random() - 0.5) * (doomed ? 0.3 : 0.8);
+      // Doomed ones move a bit faster, so they reach the black hole in time to be seen.
+      vx = Math.cos(aim) * speed * (doomed ? 2.2 : 1);
+      vy = Math.sin(aim) * speed * (doomed ? 2.2 : 1);
+    }
     return {
-      x: anywhere ? random() * width : fromLeft ? -80 : width + 80,
-      y: nearHole ? hole.y + (random() - 0.5) * hole.radius * 5 : random() * height,
-      vx: (fromLeft ? 1 : -1) * (10 + random() * 22) * depth,
-      vy: (random() - 0.5) * 5,
+      x, y, vx, vy,
       // Radius in pixels: the biggest are about 60 pixels across.
       size: (isSmall ? 0.6 : 1) * (9 + random() * 16) * (0.5 + 0.5 * depth) * (index % 3 === 0 ? 1.3 : 1),
       angle: random() * Math.PI * 2,
@@ -150,6 +178,8 @@ function startSpace(canvas: HTMLCanvasElement) {
       craters: Array.from({ length: 2 + Math.floor(random() * 3) }, () => [
         (random() - 0.5) * 0.9, (random() - 0.5) * 0.7, 0.12 + random() * 0.18,
       ] as [number, number, number]),
+      doomed,
+      scale: 1,
     };
   }
 
@@ -264,10 +294,39 @@ function startSpace(canvas: HTMLCanvasElement) {
     // Asteroids, lit from the hole's glowing disk.
     for (let i = 0; i < rocks.length; i++) {
       const rock = rocks[i];
+      if (rock.doomed && hole.radius) {
+        // Pulled in along a tightening spiral, spinning faster as it falls.
+        const dx = hole.x - rock.x;
+        const dy = hole.y - rock.y;
+        const r = Math.hypot(dx, dy) || 1;
+        const pull = Math.min(1400, (hole.radius * hole.radius * 420) / (r * r));
+        rock.vx += ((dx / r) * pull - (dy / r) * pull * 0.6) * seconds;
+        rock.vy += ((dy / r) * pull + (dx / r) * pull * 0.6) * seconds;
+        const drag = Math.exp(-seconds * 0.9);
+        rock.vx *= drag;
+        rock.vy *= drag;
+        rock.spin += Math.sign(rock.spin || 1) * pull * 0.004 * seconds;
+        rock.scale = Math.min(1, Math.max(0, (r - hole.radius * 0.8) / (hole.radius * 1.6)));
+        if (rock.scale <= 0.02) {
+          // Swallowed: the black hole's ring flashes for a moment.
+          flare();
+          rocks[i] = newRock(i, false);
+          continue;
+        }
+      } else if (hole.radius) {
+        // Rocks passing by only bend their path a little and fly on.
+        const dx = hole.x - rock.x;
+        const dy = hole.y - rock.y;
+        const r2 = Math.max(dx * dx + dy * dy, hole.radius * hole.radius * 9);
+        const pull = (hole.radius * hole.radius * 25) / r2;
+        const r = Math.sqrt(r2);
+        rock.vx += (dx / r) * pull * seconds;
+        rock.vy += (dy / r) * pull * seconds;
+      }
       rock.x += rock.vx * seconds;
       rock.y += rock.vy * seconds;
       rock.angle += rock.spin * seconds;
-      if (rock.x < -100 || rock.x > width + 100) {
+      if (rock.x < -120 || rock.x > width + 120 || rock.y < -120 || rock.y > height + 120) {
         rocks[i] = newRock(i, false);
         continue;
       }
@@ -401,7 +460,8 @@ function startSpace(canvas: HTMLCanvasElement) {
     const toLight = Math.atan2(hole.y - rock.y, hole.x - rock.x) - rock.angle;
     const lx = Math.cos(toLight);
     const ly = Math.sin(toLight);
-    const r = rock.size;
+    const r = rock.size * rock.scale;
+    if (r < 0.5) return;
     ctx.save();
     ctx.translate(rock.x, rock.y);
     ctx.rotate(rock.angle);
