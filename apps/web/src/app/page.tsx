@@ -14,7 +14,7 @@ const instrument = Instrument_Serif({
   subsets: ["latin"],
 });
 
-/** Signed-out visitors land here. The proxy sends signed-in users to their chats. */
+/** Everyone lands here first, signed in or not. */
 export default function HomePage() {
   return <LandingPage fontClasses={`${inter.variable} ${instrument.variable}`} />;
 }

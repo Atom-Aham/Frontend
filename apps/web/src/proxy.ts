@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { NEW_CONVERSATION_PATH } from "@/lib/paths";
 import { DEMO_COOKIE } from "@/lib/supabase/demo-session";
 import { safeNextPath } from "@/lib/supabase/next-path";
 import { supabaseSettings } from "@/lib/supabase/settings";
@@ -8,7 +7,7 @@ import { supabaseSettings } from "@/lib/supabase/settings";
 /**
  * Runs before the landing page, a conversation or the sign-in page opens. Keeps the user signed
  * in, sends everyone else to sign in, and sends signed-in users past the
- * sign-in page. The pretend sign-in works the same way, with its own cookie.
+ * sign-in page. The landing page is open to everyone. The pretend sign-in works the same way, with its own cookie.
  *
  * This is only a signpost. The engine and the database have to check who is
  * asking as well.
@@ -43,10 +42,9 @@ function route(request: NextRequest, response: NextResponse, isSignedIn: boolean
     if (!isSignedIn) return response;
     return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), request.url));
   }
-  // The landing page is for signed-out visitors. Signed-in users go to their chats.
-  if (pathname === "/") {
-    return isSignedIn ? NextResponse.redirect(new URL(NEW_CONVERSATION_PATH, request.url)) : response;
-  }
+  // Everyone starts on the landing page, signed in or not. Its buttons lead on
+  // to sign-in, which sends signed-in users straight to their chats.
+  if (pathname === "/") return response;
   if (isSignedIn) return response;
 
   // Come back to this page after signing in.
