@@ -294,14 +294,14 @@ function TeamIcon() {
       <circle cx="23" cy="9.6" r="1.7" fill="#111111" />
       <ellipse cx="20.2" cy="12.4" rx="1" ry="0.7" fill="#111111" />
       <path d="M17.2 14.4q3 2.6 6 0" fill="none" stroke="#111111" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="30.2" cy="11" r="9.2" fill="#f26b1d" />
+      <circle cx="30.2" cy="11" r="9.2" fill="#e8e8e8" />
       <text
         x="30.2"
         y="15.1"
         fontSize="12.5"
         fontWeight="700"
         textAnchor="middle"
-        fill="#ffffff"
+        fill="#111111"
         style={{ fontFamily: "var(--font-inter), sans-serif" }}
       >
         a

@@ -160,7 +160,7 @@ void addDisk(vec2 hit, inout vec3 light, inout float through) {
   float heat = pow(INNER / radius, 1.5) * beaming;
   float warmth = min(1.0, heat * 0.75);
   light += through * density * heat * 2.1
-    * vec3(1.25, 0.4 + 0.42 * warmth, 0.1 + 0.5 * pow(warmth, 1.6));
+    * vec3(0.78 + 0.12 * warmth, 0.79 + 0.12 * warmth, 0.82 + 0.1 * warmth);
   through *= 1.0 - min(0.92, density * 1.5);
 }
 
@@ -176,7 +176,7 @@ void main() {
 
   float ring = exp(-pow((last.w - 2.63) / 0.03, 2.0));
   float side = 1.0 - 0.9 * (gl_FragCoord.x / SIZE.x - 0.5) * 4.0;
-  light += through * ring * side * vec3(0.75, 0.5, 0.27);
+  light += through * ring * side * vec3(0.55, 0.56, 0.58);
 
   // A slow pulse, like breathing.
   light *= glow + 0.14 * sin(time * TAU / 5.0);
