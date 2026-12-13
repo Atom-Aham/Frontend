@@ -125,6 +125,7 @@ function OpenConversation({
       <ChatPanel title={title} chat={chat} state={state} detailsId={detailsId} />
       <DetailsPanel
         id={detailsId}
+        conversationId={conversationId}
         state={state}
         isConnected={isConnected}
         canAnswer={!chat.replying}

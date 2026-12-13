@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
+import type { Finding, Task, TaskStatus } from "@atom/contracts";
 import { SourceList } from "@/components/atom/source-list";
 import { TaskOrbit } from "@/components/atom/task-orbit";
 import { AnswerForm } from "@/components/atom/answer-form";
+import { UnderstoodTab } from "@/components/atom/understood-tab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,12 +29,6 @@ const validityLabel: Record<Finding["validity"], string> = {
   superseded: "Replaced",
 };
 
-const assumptionLabel: Record<Understanding["assumptions"][number]["status"], string> = {
-  assumed: "Not confirmed",
-  confirmed: "Confirmed",
-  rejected: "No longer true",
-};
-
 type Tab = keyof ConversationState["updates"];
 
 /** On large screens only this part scrolls, so the tabs stay in reach. */
@@ -42,6 +37,7 @@ const tabContentStyle =
 
 export function DetailsPanel({
   id,
+  conversationId,
   state,
   isConnected,
   canAnswer,
@@ -49,6 +45,8 @@ export function DetailsPanel({
   children,
 }: {
   id: string;
+  /** Null until a new conversation gets its first message. */
+  conversationId: string | null;
   state: ConversationState;
   /** False while live updates can't get through. */
   isConnected: boolean;
@@ -106,7 +104,11 @@ export function DetailsPanel({
           <FindingsTab findings={state.findings} />
         </TabsContent>
         <TabsContent value="understood" className={tabContentStyle}>
-          <UnderstoodTab understanding={state.understanding} />
+          {state.understanding && conversationId ? (
+            <UnderstoodTab conversationId={conversationId} understanding={state.understanding} />
+          ) : (
+            <Empty>ATOM will write down your goal and decisions here.</Empty>
+          )}
         </TabsContent>
       </Tabs>
       {children}
@@ -329,53 +331,6 @@ function FindingsTab({ findings }: { findings: Finding[] }) {
         ))}
       </ul>
     </>
-  );
-}
-
-function UnderstoodTab({ understanding }: { understanding: Understanding | null }) {
-  if (!understanding) return <Empty>ATOM will write down your goal and decisions here.</Empty>;
-
-  return (
-    <div className="space-y-6">
-      <section>
-        <SectionTitle>Goal</SectionTitle>
-        <p>{understanding.goal}</p>
-      </section>
-      <TextList title="Decided" items={understanding.decisions} />
-      <TextList title="Still to decide" items={understanding.open_questions} />
-      <section>
-        <SectionTitle>Assumptions</SectionTitle>
-        <ul className="space-y-2">
-          {understanding.assumptions.map((assumption) => (
-            <li
-              key={assumption.id}
-              className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"
-            >
-              <span className={cn(assumption.status === "rejected" && "text-muted-foreground line-through")}>
-                {assumption.text}
-              </span>
-              <Badge variant={assumption.status === "confirmed" ? "secondary" : "outline"}>
-                {assumptionLabel[assumption.status]}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
-
-function TextList({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section>
-      <SectionTitle>{title}</SectionTitle>
-      <ul className="list-disc space-y-1 pl-5">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
