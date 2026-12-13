@@ -2,19 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Inter, Instrument_Serif } from "next/font/google";
 import { Logo } from "@/components/atom/logo";
 import s from "./landing.module.css";
-
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-
-/** Only for the grey words in the headline. */
-const instrument = Instrument_Serif({
-  variable: "--font-instrument",
-  weight: "400",
-  style: "italic",
-  subsets: ["latin"],
-});
 
 const HERO_VIDEO =
   "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260818_072341_50851634-bbc3-4c33-9acc-7647d4db44aa.mp4";
@@ -33,7 +22,7 @@ const delay = (d: string) => ({ "--d": d }) as CSSProperties;
 const cx = (...names: (string | undefined | false)[]) => names.filter(Boolean).join(" ");
 
 /** What signed-out visitors see first. One screen on a computer, no scrolling. */
-export function LandingPage() {
+export function LandingPage({ fontClasses }: { fontClasses: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
@@ -76,7 +65,7 @@ export function LandingPage() {
   return (
     <div
       ref={root}
-      className={cx(s.root, inter.variable, instrument.variable, isMenuOpen && s["menu-open"])}
+      className={cx(s.root, fontClasses, isMenuOpen && s["menu-open"])}
     >
       <div className={s.grain} aria-hidden="true">
         <svg>
@@ -88,7 +77,7 @@ export function LandingPage() {
       </div>
 
       <div className={s["hero-photo"]} aria-hidden="true">
-        <video autoPlay muted loop playsInline preload="auto" src={HERO_VIDEO} />
+        <HeroVideo />
       </div>
 
       <div className={s.page}>
@@ -183,22 +172,54 @@ export function LandingPage() {
           </div>
         </main>
 
-        <ul className={s.stats} aria-label="What ATOM does">
-          <li className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.12s")}>
+        <footer className={s.stats}>
+          <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.12s")}>
             <WorkflowIcon />
             Works in the background while you chat
-          </li>
-          <li className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.28s")}>
+          </p>
+          <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.28s")}>
             <SourcesIcon />
             Every finding shows its sources
-          </li>
-          <li className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.44s")}>
+          </p>
+          <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.44s")}>
             <TeamIcon />
             Change direction anytime
-          </li>
-        </ul>
+          </p>
+        </footer>
       </div>
     </div>
+  );
+}
+
+/**
+ * The moving background. It comes from another website, which can be slow or
+ * briefly unreachable, so it keeps trying and the page stays black meanwhile.
+ */
+function HeroVideo() {
+  const video = useRef<HTMLVideoElement>(null);
+  const tries = useRef(0);
+
+  const play = () => void video.current?.play().catch(() => {});
+
+  return (
+    <video
+      ref={video}
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
+      src={HERO_VIDEO}
+      onCanPlay={play}
+      onError={() => {
+        if (tries.current >= 5) return;
+        tries.current += 1;
+        setTimeout(() => {
+          video.current?.load();
+          play();
+        }, 2000 * tries.current);
+      }}
+    />
   );
 }
 
