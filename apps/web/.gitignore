@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Secret settings for the backend. Never upload.
 env
+
+# Lock files Office makes while a file is open.
+~$*
