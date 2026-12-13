@@ -1,27 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { ConversationSidebar } from "@/components/atom/conversation-sidebar";
-import { ConversationView } from "@/components/atom/conversation-view";
-import { getConversation, listConversations, NEW_CONVERSATION_ID } from "@/mocks";
 
-export function generateStaticParams() {
-  return [...listConversations().map(({ id }) => ({ id })), { id: NEW_CONVERSATION_ID }];
-}
+/** The layout shows the conversation and fills in its real title. */
+export const metadata: Metadata = { title: "Conversation" };
 
-export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
-  const { id } = await params;
-  return { title: getConversation(id)?.conversation.title ?? "Not found" };
-}
-
-export default async function ConversationPage({ params }: PageProps<"/c/[id]">) {
-  const { id } = await params;
-  const detail = getConversation(id);
-  if (!detail) notFound();
-
-  return (
-    <main className="flex flex-1 flex-col lg:grid lg:h-dvh lg:flex-none lg:overflow-hidden lg:grid-cols-[15rem_minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
-      <ConversationSidebar conversations={listConversations()} activeId={id} />
-      <ConversationView key={id} detail={detail} />
-    </main>
-  );
+export default function ConversationPage() {
+  return null;
 }

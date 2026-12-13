@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.local.example
 
 # vercel
 .vercel
@@ -39,3 +40,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Secret settings for the backend. Never upload.
+env
+
+# Lock files Office makes while a file is open.
+~$*
+
+# The landing video and its picture. Kept off GitHub until the MotionSites licence is checked.
+/public/landing/*
+# Pictures of the ATOM app itself, for the landing page. These are ours.
+!/public/landing/sections/

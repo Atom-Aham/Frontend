@@ -1,21 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import type { Finding, Task, TaskStatus, Understanding } from "@atom/contracts";
+import { useRef, useState } from "react";
+import type { Finding, Task, TaskStatus } from "@atom/contracts";
+import { SourceList } from "@/components/atom/source-list";
+import { TaskOrbit } from "@/components/atom/task-orbit";
+import { AnswerForm } from "@/components/atom/answer-form";
+import { UnderstoodTab } from "@/components/atom/understood-tab";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Activity, ConversationState } from "@/lib/events/reducer";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** The order the groups appear in: what needs the user comes first. */
-const taskGroups: { status: TaskStatus; title: string; dot: string }[] = [
-  { status: "needs_input", title: "Needs your input", dot: "bg-primary" },
-  { status: "running", title: "Running", dot: "bg-chart-2 motion-safe:animate-pulse" },
-  { status: "queued", title: "Waiting", dot: "border border-muted-foreground" },
-  { status: "done", title: "Done", dot: "bg-chart-3" },
-  { status: "failed", title: "Failed", dot: "bg-destructive" },
-  { status: "cancelled", title: "Cancelled", dot: "bg-muted-foreground" },
+const taskGroups: { status: TaskStatus; title: string; dot: string; planet: string }[] = [
+  { status: "needs_input", title: "Needs your input", dot: "bg-primary", planet: "text-primary ring-2 ring-primary/60 ring-offset-3 ring-offset-background shadow-planet" },
+  { status: "running", title: "Running", dot: "bg-chart-2 motion-safe:animate-pulse", planet: "text-chart-2 shadow-planet motion-safe:animate-pulse" },
+  { status: "queued", title: "Waiting", dot: "border border-muted-foreground", planet: "text-muted-foreground opacity-50" },
+  { status: "done", title: "Done", dot: "bg-chart-3", planet: "text-chart-3 shadow-planet" },
+  { status: "failed", title: "Failed", dot: "bg-destructive", planet: "text-destructive shadow-planet" },
+  { status: "cancelled", title: "Cancelled", dot: "bg-muted-foreground", planet: "text-muted-foreground opacity-30 scale-60" },
 ];
 
 const validityLabel: Record<Finding["validity"], string> = {
@@ -24,11 +29,10 @@ const validityLabel: Record<Finding["validity"], string> = {
   superseded: "Replaced",
 };
 
-const assumptionLabel: Record<Understanding["assumptions"][number]["status"], string> = {
-  assumed: "Not confirmed",
-  confirmed: "Confirmed",
-  rejected: "No longer true",
-};
+/** Nothing waits for a task that was cancelled or went wrong. */
+function isUnfinished(status: TaskStatus): boolean {
+  return status === "queued" || status === "running" || status === "needs_input";
+}
 
 type Tab = keyof ConversationState["updates"];
 
@@ -38,11 +42,22 @@ const tabContentStyle =
 
 export function DetailsPanel({
   id,
+  conversationId,
   state,
+  isConnected,
+  canAnswer,
+  onAnswer,
   children,
 }: {
   id: string;
+  /** Null until a new conversation gets its first message. */
+  conversationId: string | null;
   state: ConversationState;
+  /** False while live updates can't get through. */
+  isConnected: boolean;
+  /** False while ATOM is still replying. */
+  canAnswer: boolean;
+  onAnswer: (taskId: string, text: string) => void;
   /** Shown below the tabs. */
   children?: React.ReactNode;
 }) {
@@ -67,6 +82,11 @@ export function DetailsPanel({
       <p role="status" className="sr-only">
         {state.activity[0]?.text}
       </p>
+      {!isConnected && (
+        <p role="alert" className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm">
+          Live updates stopped. Trying to reconnect…
+        </p>
+      )}
       <Tabs value={tab} onValueChange={(value) => changeTab(value as Tab)} className="gap-4 lg:min-h-0 lg:flex-1">
         <TabsList className="w-full shrink-0 bg-foreground/6 group-data-horizontal/tabs:h-13 lg:group-data-horizontal/tabs:h-9">
           <TabsTrigger value="work">
@@ -83,13 +103,17 @@ export function DetailsPanel({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="work" className={tabContentStyle}>
-          <WorkTab state={state} />
+          <WorkTab state={state} canAnswer={canAnswer} onAnswer={onAnswer} />
         </TabsContent>
         <TabsContent value="findings" className={tabContentStyle}>
           <FindingsTab findings={state.findings} />
         </TabsContent>
         <TabsContent value="understood" className={tabContentStyle}>
-          <UnderstoodTab understanding={state.understanding} />
+          {state.understanding && conversationId ? (
+            <UnderstoodTab conversationId={conversationId} understanding={state.understanding} />
+          ) : (
+            <Empty>ATOM will write down your goal and decisions here.</Empty>
+          )}
         </TabsContent>
       </Tabs>
       {children}
@@ -107,13 +131,54 @@ function NewCount({ count }: { count: number }) {
   );
 }
 
-function WorkTab({ state }: { state: ConversationState }) {
+function WorkTab({
+  state,
+  canAnswer,
+  onAnswer,
+}: {
+  state: ConversationState;
+  canAnswer: boolean;
+  onAnswer: (taskId: string, text: string) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  /** The task the user points at, in the list or among the planets. */
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  function showTask(id: string) {
+    const row = list.current?.querySelector<HTMLElement>(`[data-task="${id}"]`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setActiveId(id);
+  }
+
   if (state.tasks.length === 0) {
-    return <Empty>Tasks will show up here once ATOM starts working.</Empty>;
+    const isWaiting = state.plans.some(({ plan }) => plan.status === "proposed");
+    return (
+      <Empty>
+        {isWaiting
+          ? "Approve the plan in the chat, and the tasks start here."
+          : "Tasks will show up here once ATOM starts working."}
+      </Empty>
+    );
   }
 
   return (
-    <div className="space-y-6">
+    <div ref={list} className="space-y-6">
+      <TaskOrbit
+        planets={state.tasks.map(({ id, title, status }) => {
+          const group = taskGroups.find((item) => item.status === status);
+          return {
+            id,
+            title,
+            status: group?.title ?? status,
+            className: group?.planet ?? "",
+            isLeaving: status === "cancelled",
+          };
+        })}
+        activeId={activeId}
+        onActiveChange={setActiveId}
+        onSelect={showTask}
+      />
       {taskGroups.map(({ status, title, dot }) => {
         const tasks = state.tasks.filter((task) => task.status === status);
         if (tasks.length === 0) return null;
@@ -126,7 +191,20 @@ function WorkTab({ state }: { state: ConversationState }) {
             </SectionTitle>
             <ul className="divide-y border-y">
               {tasks.map((task) => (
-                <TaskRow key={task.id} task={task} note={state.notes[task.id]} />
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  note={state.notes[task.id]}
+                  waitsFor={state.tasks
+                    .filter(({ id, status }) => task.depends_on.includes(id) && isUnfinished(status))
+                    .map((other) => other.title)}
+                  isActive={task.id === activeId}
+                  onActiveChange={(isActive) => setActiveId(isActive ? task.id : null)}
+                >
+                  {task.status === "needs_input" && (
+                    <AnswerForm canSend={canAnswer} onSend={(text) => onAnswer(task.id, text)} />
+                  )}
+                </TaskRow>
               ))}
             </ul>
           </section>
@@ -137,9 +215,35 @@ function WorkTab({ state }: { state: ConversationState }) {
   );
 }
 
-function TaskRow({ task, note }: { task: Task; note: string | undefined }) {
+function TaskRow({
+  task,
+  note,
+  waitsFor,
+  isActive,
+  onActiveChange,
+  children,
+}: {
+  task: Task;
+  note: string | undefined;
+  /** Titles of the unfinished tasks it depends on. */
+  waitsFor: string[];
+  isActive: boolean;
+  onActiveChange: (isActive: boolean) => void;
+  children?: React.ReactNode;
+}) {
   return (
-    <li className="animate-in py-3 duration-500 fade-in slide-in-from-top-1 motion-reduce:animate-none">
+    <li
+      data-task={task.id}
+      tabIndex={-1}
+      onPointerEnter={() => onActiveChange(true)}
+      onPointerLeave={() => onActiveChange(false)}
+      onFocus={() => onActiveChange(true)}
+      onBlur={() => onActiveChange(false)}
+      className={cn(
+        "animate-in py-3 transition-[background-color,box-shadow] duration-500 outline-none fade-in slide-in-from-top-1 motion-reduce:animate-none",
+        isActive && "bg-foreground/5 shadow-[-0.5rem_0_0_0,0.5rem_0_0_0] shadow-foreground/5",
+      )}
+    >
       <h3 className={cn("font-medium", task.status === "cancelled" && "text-muted-foreground")}>
         {task.title}
       </h3>
@@ -147,6 +251,10 @@ function TaskRow({ task, note }: { task: Task; note: string | undefined }) {
       {note && (
         <p className={cn("mt-1", task.status === "failed" && "text-destructive")}>{note}</p>
       )}
+      {task.status === "queued" && waitsFor.length > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Waits for: {waitsFor.join(", ")}</p>
+      )}
+      {children}
     </li>
   );
 }
@@ -175,88 +283,59 @@ function ActivityFeed({ activity }: { activity: Activity[] }) {
   );
 }
 
+const findingFilters = {
+  all: { label: "All", empty: "" },
+  current: { label: "Up to date", empty: "Nothing here is up to date anymore." },
+  old: { label: "Out of date", empty: "Everything ATOM found is up to date." },
+};
+
 function FindingsTab({ findings }: { findings: Finding[] }) {
+  const [filter, setFilter] = useState<keyof typeof findingFilters>("all");
   if (findings.length === 0) return <Empty>What ATOM finds will be saved here, with sources.</Empty>;
 
+  const isCurrent = (finding: Finding) => finding.validity === "current";
+  const groups = {
+    all: findings,
+    current: findings.filter(isCurrent),
+    old: findings.filter((finding) => !isCurrent(finding)),
+  };
+  const shown = groups[filter];
+
   return (
-    <ul className="divide-y">
-      {findings.map((finding) => {
-        const current = finding.validity === "current";
-        return (
-          <li key={finding.id} className="animate-in space-y-2 py-4 duration-500 fade-in first:pt-0 motion-reduce:animate-none">
-            <Badge variant={current ? "secondary" : "outline"}>
+    <>
+      <div role="group" aria-label="Show findings" className="mb-4 flex flex-wrap gap-1.5">
+        {(Object.keys(findingFilters) as (keyof typeof findingFilters)[]).map((name) => (
+          <Button
+            key={name}
+            variant={filter === name ? "secondary" : "outline"}
+            aria-pressed={filter === name}
+            className={cn("h-11 rounded-full px-3 font-normal lg:h-7", filter !== name && "text-muted-foreground")}
+            onClick={() => setFilter(name)}
+          >
+            {findingFilters[name].label}{" "}
+            <span className="tabular-nums">{groups[name].length}</span>
+          </Button>
+        ))}
+      </div>
+      {shown.length === 0 && <Empty>{findingFilters[filter].empty}</Empty>}
+      <ul className="divide-y">
+        {shown.map((finding) => (
+          <li
+            key={finding.id}
+            className="animate-in space-y-2 py-4 duration-500 fade-in first:pt-0 motion-reduce:animate-none"
+          >
+            <Badge variant={isCurrent(finding) ? "secondary" : "outline"}>
               {validityLabel[finding.validity]}
             </Badge>
-            <h3 className={cn("font-medium", !current && "text-muted-foreground")}>
+            <h3 className={cn("font-medium", !isCurrent(finding) && "text-muted-foreground")}>
               {finding.summary}
             </h3>
-            {finding.evidence.map((evidence) => (
-              <figure key={evidence.source_url} className="text-muted-foreground">
-                <blockquote>&ldquo;{evidence.quote}&rdquo;</blockquote>
-                <figcaption className="mt-1 text-xs">
-                  <a
-                    href={evidence.source_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary underline underline-offset-4"
-                  >
-                    {new URL(evidence.source_url).hostname}
-                  </a>
-                  , checked {formatDate(evidence.retrieved_at)}
-                </figcaption>
-              </figure>
-            ))}
+            {finding.validity_reason && <p>{finding.validity_reason}</p>}
+            <SourceList evidence={finding.evidence} />
           </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function UnderstoodTab({ understanding }: { understanding: Understanding | null }) {
-  if (!understanding) return <Empty>ATOM will write down your goal and decisions here.</Empty>;
-
-  return (
-    <div className="space-y-6">
-      <section>
-        <SectionTitle>Goal</SectionTitle>
-        <p>{understanding.goal}</p>
-      </section>
-      <TextList title="Decided" items={understanding.decisions} />
-      <TextList title="Still to decide" items={understanding.open_questions} />
-      <section>
-        <SectionTitle>Assumptions</SectionTitle>
-        <ul className="space-y-2">
-          {understanding.assumptions.map((assumption) => (
-            <li
-              key={assumption.id}
-              className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"
-            >
-              <span className={cn(assumption.status === "rejected" && "text-muted-foreground line-through")}>
-                {assumption.text}
-              </span>
-              <Badge variant={assumption.status === "confirmed" ? "secondary" : "outline"}>
-                {assumptionLabel[assumption.status]}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
-
-function TextList({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section>
-      <SectionTitle>{title}</SectionTitle>
-      <ul className="list-disc space-y-1 pl-5">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }
 

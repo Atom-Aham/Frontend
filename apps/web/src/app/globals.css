@@ -11,6 +11,7 @@
   --animate-drift: drift 240s linear infinite;
   --animate-shooting-star: shooting-star 19s ease-out 6s infinite;
   --animate-orbit: orbit 9s linear infinite;
+  --animate-planet: planet 46s linear infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -98,12 +99,19 @@
   border-image: linear-gradient(to bottom, transparent, oklch(1 0 0 / 16%), transparent) 1;
 }
 
+/* A round shadow on one side and a glow around it, in the planet's own colour. */
+@utility shadow-planet {
+  box-shadow:
+    inset -3px -3px 5px oklch(0 0 0 / 45%),
+    0 0 14px 2px color-mix(in oklab, currentColor 65%, transparent);
+}
+
 /* Faint coloured clouds, lit by the black hole. */
 @utility bg-nebula {
   background-image:
-    radial-gradient(ellipse 70% 60% at 45% 45%, oklch(0.6 0.12 60 / 13%), transparent),
-    radial-gradient(ellipse 55% 70% at 0% 100%, oklch(0.5 0.12 250 / 20%), transparent),
-    radial-gradient(ellipse 55% 70% at 100% 0%, oklch(0.5 0.13 300 / 18%), transparent);
+    radial-gradient(ellipse 70% 60% at 45% 45%, oklch(0.9 0 0 / 7%), transparent),
+    radial-gradient(ellipse 55% 70% at 0% 100%, oklch(0.5 0.02 250 / 14%), transparent),
+    radial-gradient(ellipse 55% 70% at 100% 0%, oklch(0.45 0 0 / 12%), transparent);
 }
 
 @keyframes twinkle {
@@ -149,47 +157,51 @@
   }
 }
 
-/* ATOM's look: near-black space, starlight text, and the warm glow of a black
-   hole for anything important. Change a colour here and it changes everywhere. */
-.dark {
-  --background: oklch(0.1 0.006 280);
-  --foreground: oklch(0.95 0.008 85);
-  --card: oklch(0.16 0.01 280);
-  --card-foreground: oklch(0.95 0.008 85);
-  --popover: oklch(0.16 0.01 280);
-  --popover-foreground: oklch(0.95 0.008 85);
-  --primary: oklch(0.82 0.13 70);
-  --primary-foreground: oklch(0.18 0.03 60);
-  --secondary: oklch(0.25 0.012 280);
-  --secondary-foreground: oklch(0.95 0.008 85);
-  --muted: oklch(0.2 0.011 280);
-  --muted-foreground: oklch(0.72 0.012 280);
-  --accent: oklch(0.25 0.012 280);
-  --accent-foreground: oklch(0.95 0.008 85);
-  --destructive: oklch(0.72 0.17 18);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.82 0.13 70);
-  --chart-1: oklch(0.82 0.13 70);
-  --chart-2: oklch(0.8 0.09 240);
-  --chart-3: oklch(0.8 0.13 155);
-  --chart-4: oklch(0.72 0.17 18);
-  --chart-5: oklch(0.72 0.012 280);
-  --sidebar: oklch(0.1 0.006 280 / 35%);
-  --sidebar-foreground: oklch(0.95 0.008 85);
-  --sidebar-primary: oklch(0.82 0.13 70);
-  --sidebar-primary-foreground: oklch(0.18 0.03 60);
-  --sidebar-accent: oklch(0.25 0.012 280);
-  --sidebar-accent-foreground: oklch(0.95 0.008 85);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.82 0.13 70);
+@keyframes planet {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
 }
 
-/* Where the electron waits, and the path it follows, inside the logo. */
-.electron {
-  offset-path: path("M3 24a21 7 0 0 0 42 0a21 7 0 0 0 -42 0");
-  offset-distance: 50%;
+/* ATOM's look: near-black space, starlight text, and the glow of a black
+   hole: whitish grey, like starlight, for anything important. Change a colour here and it changes everywhere. */
+.dark {
+  --background: oklch(0.09 0 0);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(0.15 0 0);
+  --card-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.15 0 0);
+  --popover-foreground: oklch(0.95 0 0);
+  --primary: oklch(0.9 0 0);
+  --primary-foreground: oklch(0.14 0 0);
+  --secondary: oklch(0.24 0 0);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.19 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --accent: oklch(0.24 0 0);
+  --accent-foreground: oklch(0.95 0 0);
+  --destructive: oklch(0.7 0.13 20);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.85 0 0);
+  --chart-1: oklch(0.9 0 0);
+  --chart-2: oklch(0.82 0.03 240);
+  --chart-3: oklch(0.78 0.08 155);
+  --chart-4: oklch(0.7 0.13 20);
+  --chart-5: oklch(0.7 0 0);
+  --sidebar: oklch(0.09 0 0 / 35%);
+  --sidebar-foreground: oklch(0.95 0 0);
+  --sidebar-primary: oklch(0.9 0 0);
+  --sidebar-primary-foreground: oklch(0.14 0 0);
+  --sidebar-accent: oklch(0.24 0 0);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.85 0 0);
 }
+
 
 @layer base {
   * {

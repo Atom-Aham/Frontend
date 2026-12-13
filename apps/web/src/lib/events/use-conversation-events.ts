@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
-import { subscribeToEvents } from "@/lib/events";
-import { applyEvent, createState, type ConversationState } from "@/lib/events/reducer";
-import type { ConversationDetail } from "@/mocks";
+import { useEffect, useReducer, useState } from "react";
+import type { ConversationDetail } from "@atom/contracts";
+import { engine } from "@/lib/engine";
+import { applyEvent, createState } from "@/lib/events/reducer";
 
 /** Starts from the saved conversation, then applies live updates to it. */
-export function useConversationEvents(detail: ConversationDetail): ConversationState {
+export function useConversationEvents(detail: ConversationDetail, conversationId: string | null) {
   const [state, dispatch] = useReducer(applyEvent, null, () => createState(detail));
-  const { id } = detail.conversation;
-  useEffect(() => subscribeToEvents(id, dispatch), [id]);
-  return state;
+  const [isConnected, setIsConnected] = useState(true);
+  useEffect(() => {
+    if (!conversationId) return;
+    return engine.subscribeToEvents(conversationId, dispatch, setIsConnected);
+  }, [conversationId]);
+  return { state, isConnected };
 }
