@@ -3,95 +3,97 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import picture from "../../../public/eclipse.webp";
+import photo from "../../../public/eclipse.webp";
 
 /**
- * The eclipse's colours, from the rim outwards (red, green, blue, 0 to 1).
- * For silver-grey instead, try rim [1, 1, 1], glow [0.6, 0.62, 0.66],
- * deep [0.06, 0.06, 0.07].
+ * The colours of the sharp rays drawn over the photo (red, green, blue, 0 to 1),
+ * from the rim outwards. For silver-grey, try glow [0.62, 0.64, 0.68] and set
+ * `PHOTO_COLOUR` to 0.
  */
 const COLOURS = {
   rim: [1, 0.97, 0.92],
-  glow: [0.16, 0.5, 0.78],
-  deep: [0.02, 0.09, 0.18],
+  glow: [0.35, 0.68, 0.92],
 } as const;
+/** 1 keeps the photo's own blue; 0 turns it grey. */
+const PHOTO_COLOUR = 1;
+
+/** Where the moon is in the photo: centre and radius, as shares of the photo's width. */
+const PHOTO_MOON = { x: 0.5, y: 0.5 * (photo.height / photo.width), radius: 265 / photo.width };
 
 /** The opening flash plays once per visit (per browser tab). */
 const INTRO_KEY = "atom-eclipse-intro";
 const INTRO_SECONDS = 2.6;
 
+export type MoonPlace = { x: number; y: number; radius: number };
+
 /**
- * A total eclipse, drawn live by the graphics card so it stays sharp on any
- * screen: a dark moon, a bright rim, and the sun's glow (the corona) streaming
- * out in fine rays that slowly drift and shimmer.
+ * A total eclipse that moves: Tej's photo, drawn by the graphics card. Its
+ * blue waves stream slowly out from the moon and sway, sharp rays shimmer on
+ * top, and the moon is redrawn as a crisp circle. It fills its container;
+ * `moon` places the moon, in CSS pixels from the container's top left.
  *
- * It fills its container. `x`, `y` place the moon's centre (0 to 1 across the
- * container) and `size` is the moon's width as a share of the shorter side.
- * If the device can't draw it, a still photo shows instead. If the user asked
- * their device for less motion, it draws one frame and stops.
- *
- * Opening: the "diamond ring". A bead of sunlight shines at the moon's edge,
- * then the corona blooms out around it and settles. `onIntroDone` runs as the
- * bloom settles (at once when there is no opening).
+ * It opens with the "diamond ring": a bead of sunlight at the moon's edge, then
+ * the glow blooms out. `onIntroDone` runs as it settles (at once when there is
+ * no opening). If the device can't draw it, the still photo shows. If the user
+ * asked for less motion, it drifts very slowly and skips the opening.
  */
 export function Eclipse({
   className,
-  x,
-  y,
-  size,
+  moon,
   onIntroDone,
 }: {
   className?: string;
-  x: number;
-  y: number;
-  size: number;
+  moon: MoonPlace | null;
   onIntroDone?: () => void;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [state, setState] = useState<"starting" | "live" | "still">("starting");
-  const place = useRef({ x, y, size });
+  const box = useRef<HTMLDivElement>(null);
+  const place = useRef(moon);
   const introDone = useRef(onIntroDone);
+  const [isStill, setIsStill] = useState(false);
+
   useEffect(() => {
-    place.current = { x, y, size };
+    place.current = moon;
     introDone.current = onIntroDone;
   });
 
   useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const stop = draw(element, place, () => setState("live"), () => introDone.current?.());
+    const container = box.current;
+    if (!container) return;
+    // A fresh canvas each time: React may start this twice while developing,
+    // and a canvas whose drawing was shut down can't draw again.
+    const canvas = document.createElement("canvas");
+    canvas.className = "absolute inset-0 size-full opacity-0 transition-opacity duration-500";
+    container.append(canvas);
+    const stop = draw(canvas, place, () => introDone.current?.());
     if (!stop) {
+      canvas.remove();
       introDone.current?.();
-      setState("still");
+      setIsStill(true);
       return;
     }
-    return stop;
+    return () => {
+      stop();
+      canvas.remove();
+    };
   }, []);
 
+  const photoWidth = moon ? moon.radius / PHOTO_MOON.radius : 0;
   return (
-    <div aria-hidden="true" className={cn("pointer-events-none overflow-hidden bg-black [container-type:size]", className)}>
-      {state === "still" && (
+    <div ref={box} aria-hidden="true" className={cn("pointer-events-none overflow-hidden bg-black", className)}>
+      {isStill && moon && (
         <Image
-          src={picture}
+          src={photo}
           alt=""
           priority
           sizes="100vw"
-          className="absolute h-auto max-w-none -translate-x-1/2 -translate-y-1/2"
+          className="absolute h-auto max-w-none"
           style={{
-            left: `${x * 100}%`,
-            top: `${y * 100}%`,
-            // The photo's moon is 1/3.9 of its width.
-            width: `calc(${size * 3.9} * min(100cqw, 100cqh))`,
+            width: photoWidth,
+            left: moon.x - photoWidth * PHOTO_MOON.x,
+            top: moon.y - photoWidth * PHOTO_MOON.y,
           }}
         />
       )}
-      <canvas
-        ref={canvas}
-        className={cn(
-          "absolute inset-0 size-full transition-opacity duration-500",
-          state === "live" ? "opacity-100" : "opacity-0",
-        )}
-      />
     </div>
   );
 }
@@ -101,22 +103,32 @@ attribute vec2 corner;
 void main() { gl_Position = vec4(corner, 0.0, 1.0); }`;
 
 /*
- * Everything is measured in moon radii from the moon's centre.
- * The corona is bright right at the rim and fades fast further out. Its
- * brightness changes around the circle in long streamers (slow noise) and fine
- * rays (fast noise along the angle only). The noise moves outwards over time,
- * so the light seems to flow from the sun.
+ * Distances are in moon radii from the moon's centre.
+ *
+ * The photo moves by "flow": it is read a little closer to the moon than where
+ * it is drawn, by an amount that grows over each cycle, so its light seems to
+ * stream outwards. Two copies half a cycle apart fade into each other, so the
+ * loop never jumps. A gentle sway turns the wisps back and forth.
+ *
+ * Sharp rays (thin bright lines made from noise around the circle) are added on
+ * top, so the waves have crisp detail and not only the photo's softness.
  */
 const fragmentShader = `
 precision highp float;
+uniform sampler2D photo;
+uniform vec3 photoMoon;
+uniform float photoAspect;
 uniform vec2 size;
 uniform vec2 centre;
 uniform float radius;
 uniform float time;
 uniform float intro;
+uniform float photoColour;
 uniform vec3 rimColour;
 uniform vec3 glowColour;
-uniform vec3 deepColour;
+
+const float TAU = 6.2831853;
+const float CYCLE = 8.0;
 
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
@@ -135,79 +147,78 @@ float noise(vec3 p) {
         mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
-float fbm(vec3 p) {
-  float sum = 0.0;
-  float amount = 0.5;
-  for (int i = 0; i < 5; i++) {
-    sum += amount * noise(p);
-    p *= 2.03;
-    amount *= 0.5;
-  }
-  return sum;
+// Thin bright lines where the noise crosses its middle.
+float ridges(vec3 p) {
+  float n = 1.0 - abs(2.0 * noise(p) - 1.0);
+  return n * n * n * n;
+}
+
+// The photo, read at a distance (in moon radii) and angle from the moon's centre.
+vec3 photoAt(float r, float angle) {
+  vec2 at = photoMoon.xy + vec2(cos(angle), sin(angle)) * r * photoMoon.z;
+  vec2 uv = vec2(at.x, at.y / photoAspect);
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
+  return texture2D(photo, uv).rgb;
+}
+
+// The photo, flowing outwards. 'phase' runs 0 to 1 over a cycle.
+vec3 flowing(float r, float angle, float phase) {
+  float pull = phase * 0.24 * smoothstep(1.02, 1.6, r);
+  float sway = 0.08 * sin(time * TAU / 9.0 + r * 1.7) * smoothstep(1.05, 2.0, r);
+  return photoAt(1.0 + (r - 1.0) * (1.0 - pull), angle + sway);
 }
 
 void main() {
   vec2 pixel = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
   vec2 d = (pixel - centre) / radius;
   float r = length(d);
-  // A very slow turn.
-  float angle = atan(d.y, d.x) + time * 0.006;
+  float angle = atan(d.y, d.x);
   vec2 around = vec2(cos(angle), sin(angle));
   float out_ = log(max(r, 1.0));
 
-  // Long streamers, widest along the sides like the real thing.
-  float wings = 0.3 + 0.7 * pow(abs(cos(angle + 0.12)), 2.2);
-  float streamers = fbm(vec3(around * 2.2, out_ * 1.6 - time * 0.035));
-  // Fine rays: lots of change around the circle, very little outwards.
-  float rays = fbm(vec3(around * 26.0, out_ * 0.9 - time * 0.06));
-  float rays2 = noise(vec3(around * 70.0, out_ * 0.6 - time * 0.09));
+  // The photo, as two flowing copies that take turns.
+  float a = fract(time / CYCLE);
+  float b = fract(time / CYCLE + 0.5);
+  vec3 colour = mix(flowing(r, angle, a), flowing(r, angle, b), abs(2.0 * a - 1.0));
+  float grey = dot(colour, vec3(0.3, 0.55, 0.15));
+  colour = mix(vec3(grey), colour, photoColour);
 
-  float reach = 0.16 + 0.95 * wings * smoothstep(0.3, 0.8, streamers);
-  float rayMix = 0.25 + 1.3 * rays * rays + 0.35 * rays2;
-  float corona = exp(-(r - 1.0) / reach) * rayMix
-    + exp(-(r - 1.0) * 3.5) * 0.45 * (0.6 + 0.8 * rays);
-  float rim = exp(-(r - 1.0) * 26.0) * 1.6 + exp(-(r - 1.0) * 7.0) * 0.9;
-  float halo = exp(-(r - 1.0) * 0.8) * 0.06 * (0.4 + wings) * (0.5 + streamers);
-  float pulse = 1.0 + 0.05 * sin(time * 0.7);
-  // The opening: the corona grows outwards from the rim.
+  // Sharp rays: many thin ones, streaming out and shimmering.
+  float fine = ridges(vec3(around * 38.0, out_ * 1.4 - time * 0.07));
+  float finer = ridges(vec3(around * 90.0, out_ * 1.1 - time * 0.11));
+  float reach = exp(-(r - 1.0) / 0.32);
+  vec3 rays = mix(glowColour, rimColour, exp(-(r - 1.0) * 5.0))
+    * (fine * 0.55 + finer * 0.35) * reach * smoothstep(1.0, 1.015, r);
+  // Rays show most where the photo is already bright, so they follow its shape.
+  colour += rays * (0.2 + 0.9 * grey);
+
+  // A gentle breath.
+  colour *= 1.0 + 0.05 * sin(time * TAU / 7.0);
+
+  // The opening: everything grows out from the rim.
   float bloom = smoothstep(0.18, 1.0, intro);
-  float grown = smoothstep(bloom * 3.2 - 0.25, bloom * 3.2 + 0.35, r - 1.0);
-  float light = (corona * 0.9 * (1.0 - grown) * bloom + rim * mix(0.35, 1.0, bloom) + halo * bloom) * pulse;
-
+  colour *= mix(smoothstep(0.35, 0.0, r - 1.0) * 0.4, 1.0, bloom)
+    * (1.0 - smoothstep(bloom * 3.0 - 0.2, bloom * 3.0 + 0.4, r - 1.0));
   // The diamond ring: a bead of sun at the upper right, brightest at the start.
-  float beadAngle = -0.75;
-  vec2 bead = vec2(cos(beadAngle), sin(beadAngle)) * 1.0;
-  float bead_ = (1.0 - smoothstep(0.08, 0.55, intro)) * smoothstep(0.0, 0.06, intro);
+  vec2 bead = vec2(cos(-0.75), sin(-0.75));
+  float flash = (1.0 - smoothstep(0.08, 0.55, intro)) * smoothstep(0.0, 0.06, intro);
   float dist = length(d - bead);
-  light += bead_ * (exp(-dist * 9.0) * 6.0 + exp(-dist * 2.2) * 0.9
-    + exp(-abs(d.y - bead.y) * 60.0) * exp(-abs(d.x - bead.x) * 1.6) * 0.5 * smoothstep(1.0, 1.02, r));
+  colour += flash * rimColour * (exp(-dist * 9.0) * 2.5 + exp(-dist * 2.4) * 0.45
+    + exp(-abs(d.y - bead.y) * 70.0) * exp(-abs(d.x - bead.x) * 1.4) * 0.4);
 
-  // White near the sun, blue as it thins out.
-  vec3 warm = rimColour;
-  vec3 blue = glowColour;
-  vec3 deep = deepColour;
-  vec3 tint = mix(blue, warm, smoothstep(0.35, 1.6, light));
-  tint = mix(deep, tint, smoothstep(0.0, 0.25, light));
-  vec3 colour = 1.0 - exp(-tint * light * 1.6);
-
-  // The moon, with a crisp edge that is still smooth.
-  float edge = 1.5 / radius;
+  // The moon: a crisp circle, smooth at the edge.
+  float edge = 1.2 / radius;
   colour *= smoothstep(1.0 - edge, 1.0 + edge, r);
 
   // A little grain hides colour banding.
-  colour += (hash(vec3(gl_FragCoord.xy, time)) - 0.5) / 255.0 * 2.0;
+  colour += (hash(vec3(gl_FragCoord.xy, fract(time))) - 0.5) / 128.0;
   gl_FragColor = vec4(colour, 1.0);
 }`;
 
-type Place = { current: { x: number; y: number; size: number } };
+type Place = { current: MoonPlace | null };
 
 /** Starts drawing. Returns how to stop, or null if this device can't draw it. */
-function draw(
-  canvas: HTMLCanvasElement,
-  place: Place,
-  onFirstFrame: () => void,
-  onIntroDone: () => void,
-) {
+function draw(canvas: HTMLCanvasElement, place: Place, onIntroDone: () => void) {
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, alpha: false });
   if (!gl) return null;
   const program = gl.createProgram();
@@ -231,71 +242,90 @@ function draw(
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  const size = gl.getUniformLocation(program, "size");
-  const centre = gl.getUniformLocation(program, "centre");
-  const radius = gl.getUniformLocation(program, "radius");
-  const time = gl.getUniformLocation(program, "time");
-  const intro = gl.getUniformLocation(program, "intro");
-  gl.uniform3fv(gl.getUniformLocation(program, "rimColour"), COLOURS.rim);
-  gl.uniform3fv(gl.getUniformLocation(program, "glowColour"), COLOURS.glow);
-  gl.uniform3fv(gl.getUniformLocation(program, "deepColour"), COLOURS.deep);
+  const uniform = (name: string) => gl.getUniformLocation(program, name);
+  const size = uniform("size");
+  const centre = uniform("centre");
+  const radius = uniform("radius");
+  const time = uniform("time");
+  const intro = uniform("intro");
+  gl.uniform3fv(uniform("rimColour"), COLOURS.rim);
+  gl.uniform3fv(uniform("glowColour"), COLOURS.glow);
+  gl.uniform1f(uniform("photoColour"), PHOTO_COLOUR);
+  gl.uniform3f(uniform("photoMoon"), PHOTO_MOON.x, PHOTO_MOON.y, PHOTO_MOON.radius);
+  gl.uniform1f(uniform("photoAspect"), photo.height / photo.width);
 
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const slow = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Sharp on high-density screens, without drawing more pixels than needed.
   const density = Math.min(window.devicePixelRatio || 1, 2);
-  const start = performance.now() - 40_000;
-  const playIntro = !still && !sessionStorage.getItem(INTRO_KEY);
+  const start = performance.now() - 30_000;
+  const playIntro = !slow && !sessionStorage.getItem(INTRO_KEY);
   sessionStorage.setItem(INTRO_KEY, "1");
   let introStart = 0;
-  let isIntroDone = !playIntro;
-  if (isIntroDone) onIntroDone();
+  let isIntroDone = false;
+  let hasPhoto = false;
   let frame = 0;
-  let isFirst = true;
+  let isStopped = false;
 
   function render(now: number) {
     frame = 0;
-    const width = Math.round(canvas.clientWidth * density);
-    const height = Math.round(canvas.clientHeight * density);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-      gl!.viewport(0, 0, width, height);
+    const moon = place.current;
+    if (moon) {
+      const width = Math.round(canvas.clientWidth * density);
+      const height = Math.round(canvas.clientHeight * density);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        gl!.viewport(0, 0, width, height);
+      }
+      if (!introStart) {
+        introStart = now;
+        canvas.style.opacity = "1";
+      }
+      const progress = playIntro ? Math.min(1, (now - introStart) / 1000 / INTRO_SECONDS) : 1;
+      gl!.uniform2f(size, width, height);
+      gl!.uniform2f(centre, moon.x * density, moon.y * density);
+      gl!.uniform1f(radius, moon.radius * density);
+      // Less motion: the same picture, moving at a fifth of the speed.
+      gl!.uniform1f(time, ((now - start) / 1000) * (slow ? 0.2 : 1));
+      gl!.uniform1f(intro, progress);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+      if (!isIntroDone && progress > 0.72) {
+        isIntroDone = true;
+        onIntroDone();
+      }
     }
-    const { x, y, size: share } = place.current;
-    gl!.uniform2f(size, width, height);
-    gl!.uniform2f(centre, x * width, y * height);
-    gl!.uniform1f(radius, (share * Math.min(width, height)) / 2);
-    gl!.uniform1f(time, (now - start) / 1000);
-    if (!introStart) introStart = now;
-    const progress = playIntro ? Math.min(1, (now - introStart) / 1000 / INTRO_SECONDS) : 1;
-    gl!.uniform1f(intro, progress);
-    if (!isIntroDone && progress > 0.72) {
-      isIntroDone = true;
-      onIntroDone();
-    }
-    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-    if (isFirst) {
-      isFirst = false;
-      onFirstFrame();
-    }
-    if (!still) schedule();
+    schedule();
   }
 
   function schedule() {
-    if (frame || document.hidden) return;
+    if (frame || isStopped || !hasPhoto || document.hidden) return;
     frame = requestAnimationFrame(render);
   }
 
-  const redraw = () => (still ? render(performance.now()) : schedule());
-  const resize = new ResizeObserver(redraw);
-  resize.observe(canvas);
-  document.addEventListener("visibilitychange", redraw);
-  redraw();
+  // The photo has to load before the first frame.
+  const picture = new window.Image();
+  picture.src = photo.src;
+  picture.decode().then(
+    () => {
+      if (isStopped) return;
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture);
+      hasPhoto = true;
+      schedule();
+    },
+    () => onIntroDone(),
+  );
+
+  document.addEventListener("visibilitychange", schedule);
 
   return () => {
+    isStopped = true;
     cancelAnimationFrame(frame);
-    resize.disconnect();
-    document.removeEventListener("visibilitychange", redraw);
+    document.removeEventListener("visibilitychange", schedule);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   };
 }
