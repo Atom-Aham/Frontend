@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, LoaderCircle, Mic, Paperclip, Square, X } from "lucide-react";
 import { AddMenu } from "@/components/atom/add-menu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,13 +30,18 @@ export function Composer({
 }) {
   const noteId = useId();
   const [files, setFiles] = useState<File[]>([]);
-  const voice = useDictation();
+  const voice = useDictation((heard) => {
+    // Add it after whatever is in the box by now.
+    const typed = textareaRef.current?.value.trim();
+    onDraftChange([typed, heard].filter(Boolean).join(" "));
+  });
+  const isListening = voice.status === "listening";
+  const isWriting = voice.status === "writing";
   const text = draft.trim();
 
-  /** Adds what the user says after what they already typed. */
   function toggleVoice() {
-    if (voice.isListening) voice.stop();
-    else void voice.start((heard) => onDraftChange([text, heard].filter(Boolean).join(" ")));
+    if (voice.status === "idle") void voice.start();
+    else voice.stop();
     textareaRef.current?.focus();
   }
 
@@ -57,9 +62,16 @@ export function Composer({
     placeholder = "What should ATOM do with this?";
     note = "This is a preview. Your files stay on your device, and ATOM can't read them yet.";
   }
-  if (voice.isListening) {
+  if (voice.status === "starting") {
+    note = "Waiting for the microphone. Choose Allow if your browser asks.";
+  }
+  if (isListening) {
     placeholder = "Listening…";
-    note = "Listening. Your browser's speech service turns your voice into text.";
+    note = "Press the button again when you're done. Your voice stays on this device.";
+  }
+  if (isWriting) {
+    placeholder = "Writing down your words…";
+    note = "Turning your voice into text on this device.";
   }
 
   return (
@@ -102,10 +114,7 @@ export function Composer({
             <AddMenu
               messageBox={textareaRef}
               onAddFiles={(added) => setFiles((current) => [...current, ...added])}
-              onStartMessage={(start) => {
-                voice.cancel();
-                onDraftChange(text ? `${text}\n${start}` : start);
-              }}
+              onStartMessage={(start) => onDraftChange(text ? `${text}\n${start}` : start)}
             />
             <Textarea
               ref={textareaRef}
@@ -114,11 +123,7 @@ export function Composer({
               placeholder={placeholder}
               rows={1}
               value={draft}
-              onChange={(event) => {
-                // Typing takes over from speaking.
-                voice.cancel();
-                onDraftChange(event.target.value);
-              }}
+              onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Escape") voice.stop();
                 // Enter sends, Shift+Enter adds a line. isComposing covers typing
@@ -133,15 +138,22 @@ export function Composer({
             <Button
               type="button"
               variant="ghost"
-              aria-label={voice.isListening ? "Stop listening" : "Speak your message"}
+              aria-label={isListening ? "Stop listening" : "Speak your message"}
+              disabled={isWriting}
               className={cn(
                 "size-11 shrink-0 rounded-xl text-muted-foreground transition-colors duration-300 hover:text-foreground",
-                voice.isListening &&
+                isListening &&
                   "bg-primary/15 text-primary shadow-[0_0_18px_-2px_var(--primary)] hover:bg-primary/25 hover:text-primary",
               )}
               onClick={toggleVoice}
             >
-              {voice.isListening ? <SoundBars level={voice.level} /> : <Mic aria-hidden="true" />}
+              {isListening ? (
+                <SoundBars level={voice.level} />
+              ) : isWriting ? (
+                <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+              ) : (
+                <Mic aria-hidden="true" />
+              )}
             </Button>
             {replying ? (
               <Button
@@ -167,6 +179,16 @@ export function Composer({
             )}
           </div>
         </div>
+        {voice.download !== null && (
+          <label className="mt-3 block text-sm text-muted-foreground">
+            Downloading the voice model, one time only: {voice.download}%
+            <progress
+              max={100}
+              value={voice.download}
+              className="mt-1.5 block h-1 w-full appearance-none overflow-hidden rounded-full bg-foreground/10 [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+            />
+          </label>
+        )}
         {voice.problem && (
           <p role="alert" className={cn("mt-2 text-sm text-primary", isCentred && "text-center")}>
             {voice.problem}

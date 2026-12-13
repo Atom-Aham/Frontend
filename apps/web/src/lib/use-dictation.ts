@@ -1,94 +1,67 @@
 import { useEffect, useRef, useState } from "react";
+import type { SpeechReply, SpeechRequest } from "@/lib/speech-worker";
 
-/** The browser's speech service. TypeScript doesn't know it yet. */
-type Recognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onstart: (() => void) | null;
-  onresult: ((event: { results: SpeechRecognitionResultList }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-};
-type SpeechWindow = Window & {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
-};
-/** One go at speaking: from pressing the microphone until it's over. */
+type Status = "idle" | "starting" | "listening" | "writing";
+/** One go at speaking: from pressing the microphone until the words are written. */
 type Session = {
-  recognition?: Recognition;
+  id: number;
   stream?: MediaStream;
+  recorder?: MediaRecorder;
   context?: AudioContext;
   meter?: ReturnType<typeof setInterval>;
-  timer?: ReturnType<typeof setTimeout>;
+  loudest: number;
 };
 
 const METER_MS = 80;
-/** Opera has the speech service but never starts it, and reports no error. */
-const START_LIMIT_MS = 3000;
 const QUIET_LIMIT_MS = 5000;
-const NO_WORDS_LIMIT_MS = 12_000;
 const QUIET_LEVEL = 0.01;
+/** The speech model needs sound at this speed. */
+const SAMPLE_RATE = 16_000;
 
-const blocked =
-  "The microphone is blocked. Allow it with the icon next to the web address, then try again.";
-const noMicrophone = "No microphone found. Connect one and try again.";
-const notSupported =
-  "This browser can't turn speech into text. Opera and Firefox have this problem. You could try Edge or Chrome.";
-const noWords =
-  "Your microphone works, but this browser isn't sending any words back. You could try another browser.";
 const unknownProblem = "Voice typing stopped. Please try again.";
+const notSupported = "This browser can't record sound. Update it or try another browser.";
+const noWords = "I didn't catch any words. Try again a little closer to the microphone.";
+const downloadFailed =
+  "The voice model couldn't be downloaded. Check your internet and try again. A work or school network may block it.";
 const problems: Record<string, string> = {
-  "not-allowed": blocked,
-  NotAllowedError: blocked,
-  "audio-capture": noMicrophone,
-  NotFoundError: noMicrophone,
+  NotAllowedError:
+    "The microphone is blocked. Allow it with the icon next to the web address, then try again.",
+  NotFoundError: "No microphone found. Connect one and try again.",
   NotReadableError: "Another app is using the microphone. Close it and try again.",
-  "service-not-allowed": notSupported,
-  network:
-    "The browser's speech service can't be reached. Check your internet, or try another browser.",
-  "no-speech": "I didn't hear any words. Try again a little closer to the microphone.",
 };
 
-/** Turns speech into text. `onText` gets everything heard so far, again and again. */
-export function useDictation() {
+/** The speech engine is big, so the whole website shares one. */
+let worker: Worker | null = null;
+let lastId = 0;
+
+function closeMicrophone(current: Session) {
+  clearInterval(current.meter);
+  current.stream?.getTracks().forEach((track) => track.stop());
+  if (current.context && current.context.state !== "closed") void current.context.close();
+}
+
+/**
+ * Turns speech into text on this device. The sound is never sent anywhere.
+ * `onText` gets the words once the person stops speaking.
+ */
+export function useDictation(onText: (text: string) => void) {
   const session = useRef<Session | null>(null);
-  const [isListening, setIsListening] = useState(false);
+  const [status, setStatus] = useState<Status>("idle");
   /** How loud the microphone is right now, from 0 to 1. */
   const [level, setLevel] = useState(0);
+  /** How much of the model has arrived, or null when nothing is downloading. */
+  const [download, setDownload] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  /** Ends at once. Words that weren't finished are dropped. */
+  /** Ends at once and drops the recording. */
   function cancel() {
     const current = session.current;
     session.current = null;
-    setIsListening(false);
+    setStatus("idle");
     setLevel(0);
     if (!current) return;
-    clearInterval(current.meter);
-    clearTimeout(current.timer);
-    current.stream?.getTracks().forEach((track) => track.stop());
-    void current.context?.close();
-    const { recognition } = current;
-    if (!recognition) return;
-    recognition.onstart = null;
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    recognition.abort();
-  }
-
-  /** Stops listening, but still writes down the last words. */
-  function stop() {
-    const current = session.current;
-    if (!current?.recognition) return cancel();
-    current.recognition.stop();
-    // Don't wait forever for a browser that never answers.
-    clearTimeout(current.timer);
-    current.timer = setTimeout(cancel, 2000);
+    if (current.recorder) current.recorder.onstop = null;
+    closeMicrophone(current);
   }
 
   function fail(code: string, message = problems[code] ?? unknownProblem) {
@@ -97,101 +70,160 @@ export function useDictation() {
     cancel();
   }
 
-  async function start(onText: (text: string) => void) {
+  /** Stops recording and starts writing the words down. */
+  function stop() {
+    const current = session.current;
+    if (current?.recorder?.state === "recording") current.recorder.stop();
+    else if (status !== "writing") cancel();
+  }
+
+  function getWorker() {
+    if (worker) return worker;
+    const created = new Worker(new URL("./speech-worker.ts", import.meta.url), { type: "module" });
+    // The worker's own code couldn't be loaded.
+    created.addEventListener("error", () => {
+      created.terminate();
+      if (worker === created) worker = null;
+    });
+    worker = created;
+    return created;
+  }
+
+  async function start() {
     cancel();
     setProblem(null);
-    const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow;
-    const Service = SpeechRecognition ?? webkitSpeechRecognition;
-    if (!Service || !navigator.mediaDevices) return fail("not-supported", notSupported);
-
-    const current: Session = {};
+    if (!navigator.mediaDevices || !("MediaRecorder" in window)) {
+      return fail("not-supported", notSupported);
+    }
+    const current: Session = { id: ++lastId, loudest: 0 };
     session.current = current;
-    setIsListening(true);
+    setStatus("starting");
+
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // It may have been cancelled while the browser asked for permission.
-      if (session.current !== current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      current.stream = stream;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
       if (session.current === current) fail(error instanceof Error ? error.name : "unknown");
       return;
     }
-
-    let hasWords = false;
-    if (window.matchMedia("(pointer: coarse)").matches) {
-      // Phones let only one thing use the microphone at a time.
-      current.stream.getTracks().forEach((track) => track.stop());
-    } else {
-      watchVolume(current, () => hasWords);
+    // It may have been cancelled while the browser asked for permission.
+    if (session.current !== current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
     }
+    current.stream = stream;
 
-    const recognition = new Service();
-    current.recognition = recognition;
-    recognition.lang = navigator.language;
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.onstart = () => clearTimeout(current.timer);
-    recognition.onresult = ({ results }) => {
-      const heard = Array.from(results, (result) => result[0].transcript.trim())
-        .filter(Boolean)
-        .join(" ");
-      if (!heard) return;
-      hasWords = true;
-      setProblem(null);
-      onText(heard);
-    };
-    recognition.onerror = ({ error }) => {
-      if (error !== "aborted") fail(error);
-    };
-    recognition.onend = cancel;
-    current.timer = setTimeout(() => fail("never-started", notSupported), START_LIMIT_MS);
     try {
-      recognition.start();
-    } catch {
-      fail("start-failed");
+      const recorder = new MediaRecorder(stream);
+      const parts: Blob[] = [];
+      recorder.ondataavailable = ({ data }) => parts.push(data);
+      recorder.onstart = () => {
+        if (session.current === current) setStatus("listening");
+      };
+      recorder.onstop = () => void write(current, new Blob(parts));
+      current.recorder = recorder;
+      recorder.start();
+      watchVolume(current, stream);
+      // Get the engine ready while the person is still speaking.
+      listenTo(getWorker(), current);
+      send({ id: current.id });
+    } catch (error) {
+      fail(String(error));
     }
   }
 
-  /** Shows how loud it is, and says so when the microphone or the browser stays silent. */
-  function watchVolume(current: Session, hasWords: () => boolean) {
-    const { stream } = current;
-    if (!stream) return;
+  function send(request: SpeechRequest) {
+    getWorker().postMessage(request, request.audio ? [request.audio.buffer] : []);
+  }
+
+  function listenTo(engine: Worker, current: Session) {
+    const stopListening = () => {
+      engine.removeEventListener("message", handleMessage);
+      engine.removeEventListener("error", handleError);
+      setDownload(null);
+    };
+    const handleError = () => {
+      stopListening();
+      if (session.current === current) fail("worker-failed", downloadFailed);
+    };
+    const handleMessage = ({ data }: MessageEvent<SpeechReply>) => {
+      if (session.current !== current) return stopListening();
+      if (data.type === "download") setDownload(data.percent);
+      else if (data.type === "ready") setDownload(null);
+      else if (data.id !== current.id) return;
+      else if (data.type === "error") {
+        stopListening();
+        fail(data.detail, data.reason === "download" ? downloadFailed : unknownProblem);
+      } else {
+        stopListening();
+        cancel();
+        if (data.text) latestOnText.current(data.text);
+        else setProblem(noWords);
+      }
+    };
+    engine.addEventListener("message", handleMessage);
+    engine.addEventListener("error", handleError);
+  }
+
+  async function write(current: Session, recording: Blob) {
+    closeMicrophone(current);
+    setLevel(0);
+    if (session.current !== current) return;
+    // The model makes up words when there is only silence.
+    if (current.loudest < QUIET_LEVEL) return fail("silence", noWords);
+    setStatus("writing");
+    try {
+      const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE);
+      const sound = await decoder.decodeAudioData(await recording.arrayBuffer());
+      if (session.current === current) {
+        send({ id: current.id, audio: sound.getChannelData(0).slice() });
+      }
+    } catch (error) {
+      if (session.current === current) fail(String(error));
+    }
+  }
+
+  /** Shows how loud it is, and says so when the microphone stays silent. */
+  function watchVolume(current: Session, stream: MediaStream) {
     const context = new AudioContext();
     current.context = context;
     const analyser = context.createAnalyser();
     context.createMediaStreamSource(stream).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
     const startedAt = performance.now();
-    let loudest = 0;
     let hasWarned = false;
 
     current.meter = setInterval(() => {
       analyser.getFloatTimeDomainData(samples);
       const volume = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
-      loudest = Math.max(loudest, volume);
+      current.loudest = Math.max(current.loudest, volume);
       setLevel(Math.min(1, volume * 8));
 
-      const waited = performance.now() - startedAt;
-      const isQuiet = loudest < QUIET_LEVEL;
-      if (hasWarned || hasWords() || waited < (isQuiet ? QUIET_LIMIT_MS : NO_WORDS_LIMIT_MS)) return;
+      const isQuiet = current.loudest < QUIET_LEVEL;
+      if (hasWarned && !isQuiet) {
+        hasWarned = false;
+        setProblem(null);
+      }
+      if (hasWarned || !isQuiet || performance.now() - startedAt < QUIET_LIMIT_MS) return;
       hasWarned = true;
-      console.warn("Voice typing:", isQuiet ? "microphone is silent" : "no words came back");
+      console.warn("Voice typing: microphone is silent");
       const name = stream.getAudioTracks()[0]?.label || "your microphone";
       setProblem(
-        isQuiet
-          ? `I can't hear anything from ${name}. Check that it isn't muted, or choose another microphone in your browser.`
-          : noWords,
+        `I can't hear anything from ${name}. Check that it isn't muted, or choose another microphone in your browser.`,
       );
     }, METER_MS);
   }
 
-  // Never keep listening in a hidden tab or after leaving the page.
+  const latestOnText = useRef(onText);
+  useEffect(() => {
+    latestOnText.current = onText;
+  });
+
+  // Never keep recording in a hidden tab or after leaving the page.
   useEffect(() => {
     const stopWhenHidden = () => {
-      if (document.hidden) cancel();
+      const recorder = session.current?.recorder;
+      if (document.hidden && recorder?.state === "recording") recorder.stop();
     };
     document.addEventListener("visibilitychange", stopWhenHidden);
     return () => {
@@ -200,5 +232,5 @@ export function useDictation() {
     };
   }, []);
 
-  return { isListening, level, problem, start, stop, cancel };
+  return { status, level, download, problem, start, stop, cancel };
 }
