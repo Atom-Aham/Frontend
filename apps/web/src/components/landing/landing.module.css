@@ -779,3 +779,9 @@
     width: 100%;
   }
 }
+
+/* The name in the line under the headline, a little brighter. */
+.lede-name {
+  color: #ffffff;
+  font-weight: 500;
+}

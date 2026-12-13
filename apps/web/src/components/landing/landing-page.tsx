@@ -138,8 +138,7 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
             </h1>
 
             <p className={cx(s.lede, s.appear, s["appear--soft"])} style={delay("0.82s")}>
-              Chat about your goal while ATOM plans, researches in the background, and brings you
-              findings with evidence.
+              <span className={s["lede-name"]}>ATOM</span>… where everything begins
             </p>
 
             <div className={s["hero-actions"]}>
