@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ATOM web app
 
-## Getting Started
+The website: chat, live work, findings, and what ATOM understood.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+cd apps/web
+bun run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. It works right away on pretend data.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Try the main story
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Open **Data storytelling workshop** and press **Approve**. The tasks start in the Work tab.
+2. A finding shows up in the chat. Press **Use it** or **Dismiss**.
+3. A task asks a question. Answer it in the Work tab or in the chat.
+4. Send **Actually, let's make it online**. ATOM shows what it keeps, changes and stops, and which findings are out of date.
 
-## Learn More
+Other things to try:
 
-To learn more about Next.js, take a look at the following resources:
+- **Ten days in Japan**: send "Actually, make it 5 days, not 10". Any number of days works.
+- **Laptop for college**: open the Understood tab and fix something with the pencil.
+- **New conversation**: type any goal. The plan is ready-made, not AI.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+With `bun run dev` the Work tab also has demo controls: pause, play and restart.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pretend or real
 
-## Deploy on Vercel
+Every call to the backend goes through `src/lib/engine`. Nothing else in the app knows which backend is behind it.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| `NEXT_PUBLIC_USE_MOCKS` | Used | Data |
+| --- | --- | --- |
+| not set, or `true` | `src/mocks/engine.ts` | Pretend, saved in this browser |
+| `false` | `src/lib/engine/live.ts` | The real engine and Supabase |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Copy `.env.local.example` to `.env.local` to change it, then restart. Next.js builds these values into the website, so a deployed site needs a new build after a change.
+
+## What the real engine has to provide
+
+The shapes are in `packages/contracts/src/index.ts`. **They are a proposal, and Person 2 has to confirm them.**
+
+| Call | Sends | Gets back |
+| --- | --- | --- |
+| `GET /api/conversations` | | `Conversation[]`, newest first |
+| `POST /api/conversations` | `{ id, title }` | `Conversation` |
+| `GET /api/conversations/:id` | | `ConversationDetail`, or 404 |
+| `POST /api/conversations/:id/messages` | `MessageRequest` | The reply as streamed plain text |
+| `POST /api/plans/:id/approve` | `{ tasks }`, as the user left them | Any 2xx |
+| `POST /api/plans/:id/cancel` | | Any 2xx |
+| `POST /api/understanding/:id/correct` | `Correction`, where `:id` is the conversation | Any 2xx |
+| `POST /api/findings/:id/respond` | `{ choice }` | Any 2xx |
+
+- Each request carries the user's Supabase token as `Authorization: Bearer …`. The engine has to check it.
+- A message can arrive twice with the same `id`, after "Try again". Save it once and send a new reply.
+- Everything else reaches the screen as events: one row per `Event` in a Supabase table called `events`, with Realtime turned on and rules so users only read their own rows.
+- An engine on another address has to allow this website (CORS).
+
+The real side is written but has never run against a real engine.
+
+## Real sign-in
+
+Fill in the two Supabase values in `.env.local`. The sign-in page then asks for an email and sends a link, and conversations open only for signed-in users. In Supabase, add `<website address>/auth/callback` to the allowed redirect URLs.
+
+## Check before you commit
+
+```bash
+bun run lint
+bun run build
+```

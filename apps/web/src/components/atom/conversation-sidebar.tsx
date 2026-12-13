@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import type { Conversation } from "@atom/contracts";
 import { Logo } from "@/components/atom/logo";
+import { SignOutLink } from "@/components/atom/sign-out-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import { conversationPath, NEW_CONVERSATION_PATH } from "@/lib/paths";
@@ -105,12 +106,7 @@ export function ConversationSidebar({
             );
           })}
         </div>
-        <Link
-          href="/sign-in"
-          className="shrink-0 rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:self-end lg:py-2"
-        >
-          Sign out
-        </Link>
+        <SignOutLink className="shrink-0 rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:self-end lg:py-2" />
       </nav>
     </aside>
   );
