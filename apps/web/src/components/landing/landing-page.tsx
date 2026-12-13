@@ -127,19 +127,11 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
             <h1>
               <span className={s["headline-line"]}>
                 <span className={cx(s.appear, s["appear--mask"])} style={{ ...delay("0.42s"), display: "block" }}>
-                  One companion. A <em>team of minds</em>
-                </span>
-              </span>
-              <span className={s["headline-line"]}>
-                <span className={cx(s.appear, s["appear--mask"])} style={{ ...delay("0.62s"), display: "block" }}>
-                  working for you.
+                  Where <em>everything</em> begins.
                 </span>
               </span>
             </h1>
 
-            <p className={cx(s.lede, s.appear, s["appear--soft"])} style={delay("0.82s")}>
-              <span className={s["lede-name"]}>ATOM</span>… where everything begins
-            </p>
 
             <div className={s["hero-actions"]}>
               <Link

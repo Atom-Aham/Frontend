@@ -428,6 +428,8 @@
   letter-spacing: -0.045em;
   line-height: 1.12;
   color: #ffffff;
+  /* Keeps the words clear when the bright part of the video passes behind. */
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 .headline-line {
@@ -442,7 +444,7 @@
   font-weight: 400;
   font-size: 1.08em;
   letter-spacing: -0.03em;
-  color: var(--muted);
+  color: #d8d8d8;
   animation: in-em 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.72s both;
 }
 
@@ -778,10 +780,4 @@
   .hero-actions .btn {
     width: 100%;
   }
-}
-
-/* The name in the line under the headline, a little brighter. */
-.lede-name {
-  color: #ffffff;
-  font-weight: 500;
 }
