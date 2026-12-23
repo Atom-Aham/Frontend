@@ -2,7 +2,7 @@
 
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Pencil, Square, Quote, ExternalLink, Sparkles, Eye, Route, ShieldCheck, History, Hand, MessagesSquare, Share2, MessageCircleHeart } from "lucide-react";
+import { Check, ChevronDown, Pencil, X, Quote, Sparkles, Eye, Route, ShieldCheck, History, Hand, MessagesSquare, Share2, MessageCircleHeart } from "lucide-react";
 import { Logo } from "@/components/atom/logo";
 import { useArrivalSteps, usePinnedStep, useScrollScenes, words } from "@/lib/motion/use-scroll-scenes";
 import { ScreenGallery } from "./screen-gallery";
@@ -14,7 +14,7 @@ const v = (vars: Record<string, string | number>) => vars as CSSProperties;
 /**
  * Everything below the first screen. Some parts move with the scroll, like the
  * words that light up one by one. Others play by themselves once they are in
- * view, like the constellation and the keep, revise or stop board. The example conversations are made up, and say so.
+ * view, like the constellation and the board of what stays and what goes. The examples are made up, and say so.
  */
 export function LandingSections() {
   const root = useRef<HTMLDivElement>(null);
@@ -40,23 +40,23 @@ export function LandingSections() {
 /* What ATOM is: the paragraph lights up word by word as you scroll.   */
 
 const aboutText =
-  "You talk to ATOM the way you would to a friend who's good at getting things done. You just keep talking. ATOM does the rest.";
+  "Every AI you use starts from zero. ATOM remembers for all of them: how you like to work, what you decided and why. You just keep working.";
 
 const aboutFlow = [
   {
     icon: MessageCircleHeart,
-    title: "You talk",
-    text: "One conversation, in your own words. No forms, no settings, no managing anyone.",
+    title: "You talk to your AI",
+    text: "Claude, Codex, Cursor or VS Code. Use the one you like, the way you always do.",
   },
   {
     icon: Share2,
-    title: "ATOM splits the work",
-    text: "Your goal becomes a plan of tasks, and each task goes to its own background agent.",
+    title: "It saves what matters",
+    text: "Goals, decisions, preferences and facts become short notes, sorted by project.",
   },
   {
     icon: MessagesSquare,
-    title: "You keep the thread",
-    text: "Agents work out of sight while you carry on. Findings come back as they're useful.",
+    title: "The next one knows",
+    text: "Open another app and it already has the notes. No explaining it all again.",
   },
 ];
 
@@ -68,7 +68,7 @@ function AboutSection() {
         <div data-reveal className={s.reveal}>
           <p className={s.label}>What ATOM is</p>
           <h2>
-            One companion. A <em>team</em> behind it.
+            One memory. <em>Every</em> AI you use.
           </h2>
           <p data-scene="through" className={s.statement} style={v({ "--n": list.length })}>
             {list.map((word, i) => (
@@ -107,13 +107,13 @@ const agents = [
 ];
 
 /**
- * One core (ATOM) with agents that join it one after another as you scroll.
+ * One core (ATOM) with AI apps that join it one after another as you scroll.
  * The moving parts are plain elements, not SVG: the graphics card can turn those
  * without redrawing the picture. Sizes are out of 400, the picture's own width.
  */
 function OrbitPicture() {
   return (
-    <div className={s.orbit} role="img" aria-label="ATOM in the middle with agents circling it">
+    <div className={s.orbit} role="img" aria-label="ATOM in the middle with your AI apps circling it">
       <span className={s["orbit-glow"]} />
       <svg viewBox="0 0 400 400" aria-hidden="true">
         {[70, 115, 160].map((r, i) => (
@@ -149,10 +149,10 @@ function OrbitPicture() {
 /* How it works: a pinned stage, four steps, a tab bar that fills.     */
 
 const steps = [
-  { title: "Tell ATOM your goal", text: "Say what you want in your own words, as you would to a person." },
-  { title: "Approve the plan", text: "ATOM shows the tasks it would do. Change any of them. Nothing starts until you say yes." },
-  { title: "Keep chatting", text: "Agents work in the background while you carry on the conversation." },
-  { title: "Findings arrive", text: "Results show up at the moment they're useful, each with its sources." },
+  { title: "Connect your AI", text: "Paste one address into the app you use and sign in. That's the whole setup." },
+  { title: "Work as usual", text: "Talk about your project. Your AI saves the things worth keeping as short notes." },
+  { title: "See every note", text: "Open the dashboard to read what was saved. Fix it, delete it or mark it private." },
+  { title: "Share a project", text: "Invite a friend, and their AI can read it too. Private notes stay with you." },
 ];
 
 function HowItWorks() {
@@ -164,7 +164,7 @@ function HowItWorks() {
       <div data-reveal className={s.reveal}>
         <p className={s.label}>How it works</p>
         <h2>
-          From a goal to answers, <em>in four steps</em>.
+          From one address to a memory, <em>in four steps</em>.
         </h2>
       </div>
       <div ref={scene} data-scene="pin" className={s.pin} style={v({ "--steps": steps.length })}>
@@ -188,9 +188,9 @@ function HowItWorks() {
               </div>
               <div className={s["window-body"]}>
                 <StepGoal active={step === 0} />
-                <StepPlan active={step === 1} />
-                <StepWork active={step === 2} />
-                <StepFinding active={step === 3} />
+                <StepWork active={step === 1} />
+                <StepNotes active={step === 2} />
+                <StepShare active={step === 3} />
               </div>
             </div>
           </div>
@@ -225,73 +225,42 @@ function Panel({ active, k, children }: { active: boolean; k: number; children: 
 }
 
 function StepGoal({ active }: { active: boolean }) {
-  const ask = words("My sister and I want ten days in Japan in April. We've never been, and we don't want to change hotels every night.");
+  const address = words("https://api.atom.ahamtatva.in/mcp");
   return (
     <Panel active={active} k={0}>
-      <p className={s.who}>You</p>
-      <p className={`${s.bubble} ${s.mine} ${s.typed}`} style={v({ "--n": ask.length })}>
-        {ask.map((w, i) => (
+      <p className={s.who}>Your AI app</p>
+      <p className={s.bubble}>Paste the address of the connector you want to add.</p>
+      <p className={`${s.who} ${s.late}`}>You</p>
+      <p className={`${s.bubble} ${s.mine} ${s.typed}`} style={v({ "--n": address.length, overflowWrap: "anywhere" })}>
+        {address.map((w, i) => (
           <span key={i} style={v({ "--i": i })}>
-            {w}{" "}
+            {w}
           </span>
         ))}
       </p>
-      <p className={`${s.who} ${s.late}`}>ATOM</p>
-      <p className={`${s.bubble} ${s.late}`}>
-        Lovely. I&apos;ll compare routes, places to stay and train tickets, then draft a day-by-day plan.
-        Three places to stay at most.
-      </p>
+      <p className={`${s.bubble} ${s.late2}`}>ATOM is connected. I&apos;ll remember what matters from now on.</p>
     </Panel>
   );
 }
 
-const planTasks = [
-  ["Compare routes", "Find routes with no more than three stops."],
-  ["Find places to stay", "Look for rooms for two, close to a station."],
-  ["Check train tickets", "Compare a rail pass with single tickets."],
-  ["Draft the daily plan", "Write a relaxed plan for every day."],
+const savedNotes = [
+  ["Goal", "Launch the campus food app before spring."],
+  ["Decision", "Use Postgres for the database."],
+  ["Decision", "Students pay at the counter for now."],
+  ["Fact", "Leo builds the kitchen screen."],
 ];
-
-function StepPlan({ active }: { active: boolean }) {
-  return (
-    <Panel active={active} k={1}>
-      <div className={s.card}>
-        <p className={s["card-title"]}>Is this plan okay?</p>
-        <p className={s["card-sub"]}>Nothing starts until you approve it.</p>
-        <ol className={s["plan-list"]}>
-          {planTasks.map(([title, text], i) => (
-            <li key={title} style={v({ "--i": i })}>
-              <span>{i + 1}</span>
-              <div>
-                <b>{title}</b>
-                <small>{text}</small>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div className={s["card-actions"]}>
-          <span className={s["fake-approve"]}>
-            <Check aria-hidden="true" /> Approve
-          </span>
-          <span className={s["fake-btn"]}>Edit</span>
-        </div>
-      </div>
-    </Panel>
-  );
-}
 
 function StepWork({ active }: { active: boolean }) {
   const rows = [
-    { title: "Compare routes", note: "Done", done: true },
-    { title: "Find places to stay", note: "Looking at 14 places" },
-    { title: "Check train tickets", note: "2 of 3 ticket types compared" },
-    { title: "Draft the daily plan", note: "Waits for routes and rooms", waiting: true },
+    { title: "Use Postgres", note: "Decision · saved", done: true },
+    { title: "Pay at the counter", note: "Decision · saving" },
   ];
   return (
-    <Panel active={active} k={2}>
+    <Panel active={active} k={1}>
+      <p className={`${s.bubble} ${s.mine}`}>Let&apos;s use Postgres. And no online payments yet, students can pay at the counter.</p>
       <ul className={s.tasks}>
         {rows.map((row, i) => (
-          <li key={row.title} style={v({ "--i": i })} data-done={row.done || undefined} data-waiting={row.waiting || undefined}>
+          <li key={row.title} style={v({ "--i": i })} data-done={row.done || undefined}>
             <span className={s.dot} aria-hidden="true" />
             <div>
               <b>{row.title}</b>
@@ -303,29 +272,51 @@ function StepWork({ active }: { active: boolean }) {
           </li>
         ))}
       </ul>
-      <p className={`${s.bubble} ${s.mine} ${s.late}`}>Could we fit in one quiet place?</p>
-      <p className={`${s.bubble} ${s.late2}`}>Kanazawa is calm and on the way. I&apos;ll keep it in mind.</p>
+      <p className={`${s.bubble} ${s.late2}`}>Got it. I saved both decisions to Campus food app.</p>
     </Panel>
   );
 }
 
-function StepFinding({ active }: { active: boolean }) {
+function StepNotes({ active }: { active: boolean }) {
+  return (
+    <Panel active={active} k={2}>
+      <div className={s.card}>
+        <p className={s["card-title"]}>Campus food app</p>
+        <p className={s["card-sub"]}>Four notes. Change any of them.</p>
+        <ol className={s["plan-list"]}>
+          {savedNotes.map(([kind, text], i) => (
+            <li key={text} style={v({ "--i": i })}>
+              <span>{i + 1}</span>
+              <div>
+                <b>{kind}</b>
+                <small>{text}</small>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className={s["card-actions"]}>
+          <span className={s["fake-approve"]}>New note</span>
+          <span className={s["fake-btn"]}>Share</span>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function StepShare({ active }: { active: boolean }) {
   return (
     <Panel active={active} k={3}>
       <div className={`${s.card} ${s.finding}`}>
         <p className={s["finding-tag"]}>
-          <Sparkles aria-hidden="true" /> A finding for this moment
+          <Sparkles aria-hidden="true" /> A question from Leo
         </p>
-        <p className={s["finding-text"]}>Rooms near Kanazawa station fill up early in April.</p>
+        <p className={s["finding-text"]}>Do orders need a pickup time?</p>
         <blockquote className={s.quote}>
-          <span className={s.mark}>Book cherry blossom dates at least three months ahead.</span>
+          <span className={s.mark}>No. First come, first served in the first version.</span>
         </blockquote>
-        <p className={s.source}>
-          <ExternalLink aria-hidden="true" /> example-travel-guide.com · checked 9 Dec
-        </p>
+        <p className={s.source}>Leo&apos;s AI reads your answer the next time it checks.</p>
         <div className={s["card-actions"]}>
-          <span className={s["fake-approve"]}>Use it</span>
-          <span className={s["fake-btn"]}>Dismiss</span>
+          <span className={s["fake-approve"]}>Send answer</span>
         </div>
       </div>
     </Panel>
@@ -460,11 +451,11 @@ function DirectionSection() {
               </svg>
               Say &ldquo;actually&hellip;&rdquo;
             </span>{" "}
-            and the work <em>follows</em>.
+            and the notes <em>follow</em>.
           </h2>
           <p className={s.text}>
-            Plans change. Tell ATOM &ldquo;actually, focus on this&rdquo; and the work that&apos;s already
-            running adapts to it. Nothing starts over from scratch.
+            Plans change. Tell your AI &ldquo;actually, let&apos;s do this instead&rdquo; and the new decision
+            takes the old one&apos;s place. The old one is kept as history, so you can always see what changed.
           </p>
         </div>
         <Constellation />
@@ -474,41 +465,41 @@ function DirectionSection() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Keep, revise, stop: a real change, loaded in one go on arrival.    */
+/* What stays and what goes: one change, shown in one go on arrival.    */
 
 const board = [
   {
-    title: "Find places to stay",
-    before: "Look for rooms for two, close to a station.",
-    after: "Look for rooms for two, close to a station.",
+    title: "Goal",
+    before: "Launch the campus food app before spring.",
+    after: "Launch the campus food app before spring.",
     action: "keep" as const,
-    why: "You still need rooms for two near a station.",
+    why: "Nothing about the goal changed.",
   },
   {
-    title: "Compare routes",
-    before: "Find routes for ten days, three stops at most.",
-    after: "Find a route that fits five days.",
+    title: "Decision: database",
+    before: "Use MySQL for the database.",
+    after: "Use Postgres for the database.",
     action: "revise" as const,
-    why: "The trip is shorter now.",
+    why: "You changed your mind. The old one stays as history.",
   },
   {
-    title: "Draft the daily plan",
-    before: "Write a relaxed plan for every day.",
-    after: "Write it again for the new route.",
-    action: "revise" as const,
-    why: "It depends on the route.",
+    title: "Decision: payments",
+    before: "Students pay at the counter for now.",
+    after: "Students pay at the counter for now.",
+    action: "keep" as const,
+    why: "It doesn't depend on the database.",
   },
   {
-    title: "Check train tickets",
-    before: "Compare a rail pass with single tickets.",
-    after: "Stopped. Kept what it found so far.",
+    title: "Assumption",
+    before: "The canteen sends its menu as a MySQL file.",
+    after: "The canteen sends its menu as a MySQL file.",
     action: "stop" as const,
-    why: "Which ticket is best depends on the new route.",
+    why: "It relied on the old decision.",
   },
 ];
 
-const actionLabel = { keep: "Keep", revise: "Revise", stop: "Stop" };
-const actionIcon = { keep: Check, revise: Pencil, stop: Square };
+const actionLabel = { keep: "Stays", revise: "Replaced", stop: "Out of date" };
+const actionIcon = { keep: Check, revise: Pencil, stop: X };
 
 function KeepReviseStop() {
   const scene = useRef<HTMLDivElement>(null);
@@ -520,29 +511,29 @@ function KeepReviseStop() {
       <div ref={scene}>
         <div className={s["krs-stage"]}>
           <div className={s["krs-head"]}>
-            <p className={s.label}>Keep, revise or stop</p>
+            <p className={s.label}>One change, sorted out</p>
             <h2 id="krs-title">
-              It keeps the <em>useful</em> work.
+              It keeps what&apos;s <em>still true</em>.
             </h2>
           </div>
           <div className={s.krs}>
             <div className={`${s["krs-chat"]} glass-panel`}>
               <p className={s["krs-title"]}>
-                Ten days in Japan <em className={s.example}>Example</em>
+                Campus food app <em className={s.example}>Example</em>
               </p>
               <p className={s.bubble} data-on>
-                I&apos;m working on four tasks for your trip. Keep chatting while they run.
+                I read your notes on the food app. We&apos;re building it with MySQL.
               </p>
               <p className={`${s.bubble} ${s.mine}`} data-on={said || undefined}>
-                Actually, make it 5 days, not 10.
+                Actually, let&apos;s use Postgres.
               </p>
               <p className={s.bubble} data-on={step >= 2 || undefined}>
-                The trip is 5 days now, so I changed the plan. Here&apos;s what I kept, changed and stopped.
+                Saved. Postgres takes the place of MySQL, and one note that relied on it is out of date.
               </p>
               <div className={s["stale-card"]} data-on={step >= 5 || undefined}>
                 <span className={s.chip}>Out of date</span>
-                <p>Tokyo, Kanazawa and Kyoto fit well into ten days.</p>
-                <small>It was about ten days, and the trip is 5 now.</small>
+                <p>The canteen sends its menu as a MySQL file.</p>
+                <small>It relied on MySQL.</small>
               </div>
             </div>
             <ul className={s.board} aria-live="polite">
@@ -564,9 +555,9 @@ function KeepReviseStop() {
                             <Icon aria-hidden="true" /> {actionLabel[row.action]}
                           </>
                         ) : said ? (
-                          "Deciding…"
+                          "Checking…"
                         ) : (
-                          "Running"
+                          "Current"
                         )}
                       </span>
                     </div>
@@ -594,46 +585,45 @@ function EvidenceSection() {
     <section className={s.section}>
       <div className={s.row}>
         <div data-reveal className={s.reveal}>
-          <p className={s.label}>Every finding shows its evidence</p>
+          <p className={s.label}>Every note says where it came from</p>
           <h2>
             Nothing you have to take <em>on faith</em>.
           </h2>
           <p className={s.text}>
-            Each finding comes with the words it came from, the page they were on and when they
-            were checked. Findings that no longer fit aren&apos;t quietly kept: they&apos;re marked{" "}
+            Each note shows if you said it or your AI worked it out. A finding always carries its source.
+            Notes that no longer fit aren&apos;t quietly kept: they&apos;re marked{" "}
             <span className={s.chip}>Out of date</span>.
           </p>
           <p className={s.text}>
-            And when you reach a decision, ATOM brings back the finding that matters, right then.
+            Text that looks like a password or a key is refused, so it doesn&apos;t end up in a note.
           </p>
         </div>
         <div data-scene="through" className={s.lit}>
           <article className={`${s["evidence-card"]} glass-panel`}>
             <span className={s.sweep} aria-hidden="true" />
             <p className={s["finding-tag"]}>
-              <Sparkles aria-hidden="true" /> You&apos;re about to pick dates
+              <Sparkles aria-hidden="true" /> Finding
             </p>
-            <p className={s["evidence-title"]}>Book cherry blossom dates early.</p>
+            <p className={s["evidence-title"]}>Lunch is the busy time.</p>
             <blockquote className={s.quote}>
               <Quote aria-hidden="true" className={s["quote-icon"]} />
-              <span className={s.mark}>Rooms near Kanazawa station fill up early in April.</span> Book at
-              least three months ahead.
+              <span className={s.mark}>The two canteens serve about 900 lunches</span> on a weekday.
             </blockquote>
             <dl className={s.facts}>
               <div>
                 <dt>Source</dt>
-                <dd>example-travel-guide.com</dd>
+                <dd>Canteen manager, on the phone</dd>
               </div>
               <div>
-                <dt>Checked</dt>
-                <dd>9 Dec 2026</dd>
+                <dt>Saved</dt>
+                <dd>18 Dec 2026</dd>
               </div>
               <div>
-                <dt>Holds if</dt>
-                <dd>You travel in April</dd>
+                <dt>Seen by</dt>
+                <dd>You and Leo</dd>
               </div>
             </dl>
-            <p className={s["example-note"]}>Example finding. The source is made up.</p>
+            <p className={s["example-note"]}>Example note. The numbers are made up.</p>
           </article>
         </div>
       </div>
@@ -644,12 +634,12 @@ function EvidenceSection() {
 /* ------------------------------------------------------------------ */
 
 const trust = [
-  { icon: Hand, title: "Nothing starts without your yes", text: "ATOM shows the plan first. You can change, remove or add tasks before anything runs." },
-  { icon: Eye, title: "See what ATOM understood", text: "Your goal, what's decided, what's still open and what ATOM assumed. Fix any of it in one click." },
-  { icon: Route, title: "Work follows your changes", text: "Running tasks are kept, revised or stopped, each with a reason you can read." },
-  { icon: ShieldCheck, title: "Findings carry their sources", text: "Every finding shows a quote, where it came from and when it was checked." },
-  { icon: History, title: "Pick up where you left off", text: "Each conversation keeps its plan, findings and what ATOM understood." },
-  { icon: Sparkles, title: "The right finding at the right time", text: "When you reach a decision, ATOM brings back the saved finding that helps." },
+  { icon: Hand, title: "Only what you share", text: "Projects are yours alone until you invite someone, and they have to accept first." },
+  { icon: Eye, title: "See everything it knows", text: "Every note is on your dashboard. Change it or delete it, and that is what your AI apps read next time." },
+  { icon: Route, title: "Notes follow your changes", text: "A new decision replaces the old one, and notes that relied on it are marked out of date." },
+  { icon: ShieldCheck, title: "Private means private", text: "Mark a note only for you, and nobody you share with ever sees it." },
+  { icon: History, title: "Pick up where you left off", text: "Switch apps or come back next month. Your goals and decisions are still there." },
+  { icon: Sparkles, title: "Questions find you", text: "A friend's AI is missing something? They leave you a question, and you answer when you can." },
 ];
 
 /** Moves each tile's light to the pointer, without redrawing anything in React. */
@@ -696,7 +686,7 @@ function InsideTheApp() {
       <div data-reveal className={s.reveal}>
         <p className={s.label}>Inside the app</p>
         <h2>
-          One screen for the chat <em>and</em> the work.
+          Everything it knows, <em>on one screen</em>.
         </h2>
       </div>
       <ScreenGallery />
@@ -708,24 +698,24 @@ function InsideTheApp() {
 
 const faqs = [
   {
-    question: "What is an agent?",
-    answer: "A small helper that does one task for you, like comparing prices or reading up on a topic. ATOM gives each task to its own agent and keeps track of all of them.",
+    question: "Which AI apps work with it?",
+    answer: "Claude, Claude Code, Codex, Cursor and VS Code. Other apps that can add a remote MCP server with sign-in should work too.",
   },
   {
-    question: "Does anything start without me?",
-    answer: "No. ATOM shows you the plan first. Tasks only start after you press Approve, and you can change the plan before that.",
+    question: "Does ATOM read all my chats?",
+    answer: "No. ATOM only has the notes your AI app sends it, and the ones you write yourself. You can read and delete every one.",
   },
   {
-    question: "Can I change my mind in the middle of a task?",
-    answer: "Yes. Just say so in the chat. For each running task ATOM decides to keep it, revise it or stop it, and tells you why. Findings that no longer fit are marked out of date.",
+    question: "Who can see my notes?",
+    answer: "Your projects are visible to you until you invite someone. They have to accept, and they can read but never change anything. Notes marked only for you stay hidden from them.",
   },
   {
-    question: "Where do the findings come from?",
-    answer: "Each finding shows the words it is based on, the page they came from and when they were checked, so you can look for yourself.",
+    question: "What happens when I change my mind?",
+    answer: "Tell your AI. The new decision replaces the old one, which is kept as history. Notes linked to the old one are marked out of date.",
   },
   {
-    question: "What if ATOM gets something wrong about me?",
-    answer: "Open the Understood tab. It lists what ATOM thinks you want and what it assumed. Fix anything there and the work updates.",
+    question: "What if it saved something wrong?",
+    answer: "Open the note on your dashboard and fix it or delete it. Every AI you connected sees the change the next time it looks.",
   },
 ];
 
@@ -761,7 +751,7 @@ function FinalCall() {
         <h2>
           Where <em>everything</em> begins.
         </h2>
-        <p className={s.text}>Tell ATOM what you&apos;re working towards. It takes it from there.</p>
+        <p className={s.text}>Create your account, connect an AI and never explain it all twice.</p>
         <div className={s["final-actions"]}>
           <Link href="/sign-in" className={`${b.btn} ${b.solid}`}>
             Create your account

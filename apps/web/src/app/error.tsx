@@ -2,7 +2,7 @@
 
 import { Logo } from "@/components/atom/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { NEW_CONVERSATION_PATH } from "@/lib/paths";
+import { MEMORY_PATH } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 
 /** The last resort, for mistakes nothing else caught. */
@@ -12,7 +12,7 @@ export default function ErrorPage() {
       <Logo className="text-2xl" />
       <h1 className="mt-10 text-2xl font-semibold tracking-tight">Something went wrong</h1>
       <p className="mt-2 max-w-sm text-balance text-muted-foreground">
-        This page ran into a problem. Your other conversations are safe.
+        This page ran into a problem. Your notes are safe.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         {/* Loads the whole page again, which also clears whatever went wrong in memory. */}
@@ -21,10 +21,10 @@ export default function ErrorPage() {
         </Button>
         {/* A normal link, so everything starts fresh. */}
         <a
-          href={NEW_CONVERSATION_PATH}
+          href={MEMORY_PATH}
           className={cn(buttonVariants({ variant: "outline" }), "h-11 px-5 text-base")}
         >
-          Start a new conversation
+          Open your memory
         </a>
       </div>
     </main>

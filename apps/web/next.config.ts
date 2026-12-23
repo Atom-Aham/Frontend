@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
+  // The demo chat is parked: its code is still here, but the memory dashboard took its place.
+  redirects: async () => [{ source: "/c/:path*", destination: "/memory", permanent: false }],
   // Lets voice typing use several processor cores, which makes it much faster.
   headers: async () => [
     {
