@@ -10,9 +10,6 @@ import { LandingSections } from "./landing-sections";
 import b from "./buttons.module.css";
 import s from "./landing.module.css";
 
-/** A demo conversation, so visitors can see ATOM at work. */
-const DEMO_PATH = "/c/workshop";
-
 /** In the glass bar that slides in after the first screen. */
 const navLinks = [
   { label: "About", href: "#about" },
@@ -114,7 +111,7 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
             </h1>
 
             <p className={cx(s.lede, s.appear, s["appear--soft"])} style={delay("0.7s")}>
-              Tell ATOM what you&apos;re working towards. Its agents do the work while you keep talking.
+              Tell one AI, and the others know too. ATOM keeps what matters, and you stay in charge of it.
             </p>
 
             <div className={s["hero-actions"]}>
@@ -125,13 +122,13 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
               >
                 Get started
               </Link>
-              <Link
-                href={`/sign-in?next=${encodeURIComponent(DEMO_PATH)}`}
+              <a
+                href="#how-it-works"
                 className={cx(b.btn, b.glass, s.appear, s["appear--btn"])}
                 style={delay("1.10s")}
               >
-                See it in action
-              </Link>
+                See how it works
+              </a>
             </div>
           </div>
         </main>
@@ -139,15 +136,15 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
         <footer className={s.stats}>
           <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.12s")}>
             <WorkflowIcon />
-            Works in the background while you chat
+            Saves what matters while you work
           </p>
           <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.28s")}>
             <SourcesIcon />
-            Every finding shows its sources
+            Every note is yours to change
           </p>
           <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.44s")}>
             <TeamIcon />
-            Change direction anytime
+            Share a project with a friend
           </p>
         </footer>
       </div>

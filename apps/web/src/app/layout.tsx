@@ -25,7 +25,7 @@ export const viewport: Viewport = { colorScheme: "dark", themeColor: "#030305" }
 
 export const metadata: Metadata = {
   title: { default: "ATOM", template: "%s | ATOM" },
-  description: "An AI companion that works through your goal with you.",
+  description: "One memory for every AI you use. See, change and share what it knows.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

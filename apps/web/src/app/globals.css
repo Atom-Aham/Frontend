@@ -106,6 +106,13 @@
     0 0 14px 2px color-mix(in oklab, currentColor 65%, transparent);
 }
 
+/* Smoky glass, the same as the cards on the landing page. */
+@utility bg-glass {
+  background:
+    linear-gradient(155deg, oklch(1 0 0 / 8.5%), oklch(1 0 0 / 2.5%) 38%, oklch(1 0 0 / 4%)),
+    oklch(0.14 0.005 260 / 80%);
+}
+
 /* Faint coloured clouds, lit by the black hole. */
 @utility bg-nebula {
   background-image:
