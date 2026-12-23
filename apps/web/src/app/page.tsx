@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Instrument_Serif } from "next/font/google";
 import { LandingPage } from "@/components/landing/landing-page";
 
-export const metadata: Metadata = { title: { absolute: "ATOM — your AI companion" } };
+export const metadata: Metadata = { title: { absolute: "ATOM: one memory for every AI you use" } };
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 

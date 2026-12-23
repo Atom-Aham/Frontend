@@ -1,6 +1,6 @@
 # ATOM web app
 
-The website: chat, live work, findings, and what ATOM understood.
+The website: a landing page, and a dashboard where people see, change and share what their AI apps saved in ATOM.
 
 ## Run it
 
@@ -10,9 +10,27 @@ cd apps/web
 bun run dev
 ```
 
-Open http://localhost:3000. It works right away on pretend data.
+Open http://localhost:3000. Without `.env.local` it uses the real memory service, so you sign in with your real ATOM account and see your real notes. To work on a copy, run the `atom_plugin` repo on your computer and set `NEXT_PUBLIC_MEMORY_URL`.
 
-## Try the main story
+## The dashboard
+
+| Address | Shows |
+| --- | --- |
+| `/memory` | Every project, and a search through your notes |
+| `/memory/p/:id` | One project: notes, sharing, or a question for its owner |
+| `/memory/inbox` | Invitations, questions, answers and who read your projects |
+| `/memory/connect` | How to add ATOM to Claude, Claude Code, Codex, Cursor and VS Code |
+
+The data belongs to the memory service (`Atom-Aham/atom_plugin`, live at `https://api.atom.ahamtatva.in`). This website has no database and needs no secrets.
+
+- **Sign-in:** `/auth/memory/start` sends people to the service's own sign-in page and `/auth/memory/callback` brings them back (OAuth with PKCE). The website never sees a password. The tokens stay in cookies that scripts on the page can't read.
+- **Calls:** the browser asks `/api/memory/:tool`, which passes the call on as the signed-in person. The tools are listed in `src/lib/memory/types.ts`. They are the same ones AI apps use, so the service's own rules decide who may see what.
+
+## The parked chat
+
+The demo chat under `/c` is still in the code, but `next.config.ts` sends its addresses to the dashboard. Remove that redirect to bring it back. It also needs its old sign-in: see "Real sign-in" below, and the version of `src/proxy.ts` and `src/app/sign-in/page.tsx` from before the dashboard. The rest of this section is about that chat.
+
+### Try the main story
 
 1. Open **Data storytelling workshop** and press **Approve**. The tasks start in the Work tab.
 2. A finding shows up in the chat. Press **Use it** or **Dismiss**.
@@ -27,7 +45,7 @@ Other things to try:
 
 With `bun run dev` the Work tab also has demo controls: pause, play and restart.
 
-## Pretend or real
+### Pretend or real
 
 Every call to the backend goes through `src/lib/engine`. Nothing else in the app knows which backend is behind it.
 
@@ -38,7 +56,7 @@ Every call to the backend goes through `src/lib/engine`. Nothing else in the app
 
 Copy `.env.local.example` to `.env.local` to change it, then restart. Next.js builds these values into the website, so a deployed site needs a new build after a change.
 
-## What the real engine has to provide
+### What the real engine has to provide
 
 The shapes are in `packages/contracts/src/index.ts`. **They are a proposal, and Person 2 has to confirm them.**
 
@@ -60,7 +78,7 @@ The shapes are in `packages/contracts/src/index.ts`. **They are a proposal, and 
 
 The real side is written but has never run against a real engine.
 
-## Real sign-in
+### Real sign-in
 
 Put the real Project URL and Publishable key in `.env.local`, then restart. While they still say `your-`, the sign-in page works in demo mode: it shows every step but sends no email, and any email signs you in.
 
@@ -75,6 +93,7 @@ In Supabase:
 ```bash
 bun run lint
 bun run build
+cd ../.. && bun test tests
 ```
 
 ## Landing page video
