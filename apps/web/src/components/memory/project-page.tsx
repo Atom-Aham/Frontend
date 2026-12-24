@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircleQuestion, Plus, Share2 } from "lucide-react";
+import { MessageCircleQuestion, Plus, Settings, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,11 +14,12 @@ import { useMemory } from "./memory-context";
 import { NoteCard } from "./note-card";
 import { NoteSheet } from "./note-sheet";
 import { Confirm, Empty, LoadFailed, Loading, PageHeader, Problem, SectionTitle, Sheet, useChange } from "./parts";
+import { ProjectSheet } from "./project-sheet";
 import { ShareSheet } from "./share-sheet";
 
 /** One of your own projects: read, change and share it. */
 export function OwnProjectPage({ project }: { project: OwnedProject }) {
-  const [open, setOpen] = useState<"note" | "share" | null>(null);
+  const [open, setOpen] = useState<"note" | "share" | "settings" | null>(null);
   const notes = useNotes(project.id, project.updated_at);
   const people = project.shared_with.length;
 
@@ -34,6 +35,18 @@ export function OwnProjectPage({ project }: { project: OwnedProject }) {
           </>
         }
       >
+        {!project.is_about_me && (
+          <Button
+            variant="outline"
+            size="icon-lg"
+            className="size-10"
+            aria-label="Rename or delete project"
+            title="Rename or delete"
+            onClick={() => setOpen("settings")}
+          >
+            <Settings aria-hidden="true" />
+          </Button>
+        )}
         <Button variant="outline" className="h-10 px-4" onClick={() => setOpen("share")}>
           <Share2 aria-hidden="true" /> Share
         </Button>
@@ -49,6 +62,7 @@ export function OwnProjectPage({ project }: { project: OwnedProject }) {
         project={project}
         hiddenCount={project.notes.private}
       />
+      <ProjectSheet isOpen={open === "settings"} onClose={() => setOpen(null)} project={project} />
     </div>
   );
 }
@@ -214,7 +228,7 @@ function Notes({ list, problem, reload, emptyText }: ReturnType<typeof useNotes>
       })}
       {list.omitted > 0 && (
         <p className="text-sm text-muted-foreground">
-          {list.omitted} older notes don&apos;t fit on this page. Search for them on the Overview.
+          {list.omitted} more notes don&apos;t fit on this page. Search for them on the Overview.
         </p>
       )}
     </div>

@@ -9,6 +9,7 @@ export function conversationPath(id: string): string {
 export const MEMORY_PATH = "/memory";
 export const INBOX_PATH = "/memory/inbox";
 export const CONNECT_PATH = "/memory/connect";
+export const ACCOUNT_PATH = "/memory/account";
 
 export function projectPath(id: string): string {
   return `/memory/p/${encodeURIComponent(id)}`;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +9,7 @@ import { NOTE_KINDS, type Note, type NoteKind } from "@/lib/memory/types";
 import { cn } from "@/lib/utils";
 import { kindNames } from "./kinds";
 import { useMemory } from "./memory-context";
-import { Problem, Sheet, useChange } from "./parts";
+import { Field, Problem, Sheet, useChange } from "./parts";
 
 type Props = {
   onClose: () => void;
@@ -49,9 +49,13 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
   const [topic, setTopic] = useState(note?.topic ?? "");
   const [source, setSource] = useState(note?.source ?? "");
   const [isPrivate, setIsPrivate] = useState(note?.private ?? false);
-  const [project, setProject] = useState(projectId ?? owned[0]?.id ?? NEW_PROJECT);
+  const [project, setProject] = useState(note?.project.id ?? projectId ?? owned[0]?.id ?? NEW_PROJECT);
   const [projectName, setProjectName] = useState("");
   const { isBusy, problem, setProblem, run } = useChange();
+
+  const target = owned.find(({ id }) => id === project);
+  const readers = target ? target.shared_with.length + target.invited.length : 0;
+  const isMoving = note !== undefined && project !== note.project.id;
 
   // The service can change a topic or a source, but not remove one.
   const removed = note && ((note.topic && !topic.trim() && "topic") || (note.source && !source.trim() && "source"));
@@ -71,7 +75,12 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
       if (note) {
         // Sending unchanged words would mark the notes that depend on them out of date.
         const { text: words, ...rest } = fields;
-        await memory("update_note", { note_id: note.id, ...rest, ...(words === note.text ? {} : { text: words }) });
+        await memory("update_note", {
+          note_id: note.id,
+          ...rest,
+          ...(words === note.text ? {} : { text: words }),
+          ...(isMoving ? { move_to_project_id: project } : {}),
+        });
       } else {
         await memory("remember", {
           ...fields,
@@ -92,7 +101,7 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
         void save();
       }}
     >
-      {!note && !projectId && (
+      {(note || !projectId) && (
         <Field label="Project">
           {(id) => (
             <>
@@ -107,7 +116,7 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
                     {name}
                   </option>
                 ))}
-                <option value={NEW_PROJECT}>New project…</option>
+                {!note && <option value={NEW_PROJECT}>New project…</option>}
               </select>
               {project === NEW_PROJECT && (
                 <Input
@@ -118,6 +127,11 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
                   onChange={(event) => setProjectName(event.target.value)}
                   className="mt-2 h-10"
                 />
+              )}
+              {isMoving && readers > 0 && !isPrivate && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {readers === 1 ? "The person" : `The ${readers} people`} this project is shared with will see the note.
+                </p>
               )}
             </>
           )}
@@ -204,18 +218,5 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
         </Button>
       </div>
     </form>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
-        {label}
-      </label>
-      {children(id)}
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </div>
   );
 }

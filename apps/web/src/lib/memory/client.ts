@@ -1,5 +1,5 @@
-import type { MemoryTool, MemoryTools, NoteKind, NoteList } from "./types";
-import { NOTE_KINDS } from "./types";
+import { readAllNotes, readFullExport } from "./pages";
+import type { ConnectedApp, MemoryTool, MemoryTools, NoteList } from "./types";
 
 /** An error with a message that is fine to show. */
 export class MemoryError extends Error {}
@@ -7,13 +7,14 @@ export class MemoryError extends Error {}
 export const messageOf = (error: unknown) =>
   error instanceof MemoryError ? error.message : "That didn't work. Check your connection and try again.";
 
-/** Calls the memory service through this website. Renews the session once if it ran out. */
-export async function memory<T extends MemoryTool>(
-  tool: T,
-  input: MemoryTools[T]["input"],
-): Promise<MemoryTools[T]["output"]> {
-  let response = await send(tool, input);
-  if (response.status === 401 && (await renew())) response = await send(tool, input);
+/** Calls the memory service through this website. */
+export const memory = <T extends MemoryTool>(tool: T, input: MemoryTools[T]["input"]) =>
+  call<MemoryTools[T]["output"]>(`/api/memory/${tool}`, input);
+
+/** Renews the session once if it ran out. */
+async function call<T>(path: string, input: object = {}): Promise<T> {
+  let response = await send(path, input);
+  if (response.status === 401 && (await renew())) response = await send(path, input);
   if (response.status === 401) {
     const here = window.location.pathname;
     window.location.replace(`/sign-in?next=${encodeURIComponent(here)}`);
@@ -27,8 +28,8 @@ export async function memory<T extends MemoryTool>(
   return body;
 }
 
-const send = (tool: string, input: object) =>
-  fetch(`/api/memory/${tool}`, {
+const send = (path: string, input: object) =>
+  fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
@@ -54,19 +55,22 @@ export async function signOut() {
   window.location.replace("/sign-in");
 }
 
-/**
- * Every note in a project. The service sends at most about 8,000 characters at a
- * time, so a bigger project is read one kind at a time.
- */
-export async function loadNotes(projectId: string): Promise<NoteList> {
-  const read = (kind?: NoteKind) =>
-    memory("recall", { project_id: projectId, include_outdated: true, ...(kind ? { kind } : {}) });
-  const all = await read();
-  if (!all.omitted) return all;
-  const parts = await Promise.all(NOTE_KINDS.map((kind) => read(kind)));
-  return {
-    notes: parts.flatMap(({ notes }) => notes),
-    omitted: parts.reduce((sum, { omitted }) => sum + omitted, 0),
-  };
-}
+/** Every note in a project. The service sends them a page at a time. */
+export const loadNotes = (projectId: string): Promise<NoteList> =>
+  readAllNotes((offset) =>
+    memory("recall", { project_id: projectId, include_outdated: true, ...(offset ? { offset } : {}) }),
+  );
 
+/** Everything the person owns, as one file to keep. */
+export const exportEverything = () =>
+  readFullExport((offset) => memory("export_notes", offset ? { offset } : {}));
+
+/** What the account page can do. A password goes through this website, never through an AI app. */
+export const account = {
+  apps: () => call<{ apps: ConnectedApp[] }>("/api/account/apps"),
+  disconnect: (clientId: string) => call("/api/account/disconnect", { client_id: clientId }),
+  changePassword: (current: string, next: string) =>
+    call("/api/account/password", { current_password: current, new_password: next }),
+  /** Also ends the session here. */
+  remove: (password: string) => call("/api/account/delete", { password }),
+};
