@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { SpaceScene } from "@/components/atom/space-scene";
-import { CONNECT_PATH, INBOX_PATH, MEMORY_PATH } from "@/lib/paths";
+import { ACCOUNT_PATH, CONNECT_PATH, INBOX_PATH, MEMORY_PATH } from "@/lib/paths";
+import { AccountPage } from "./account-page";
 import { ConnectPage } from "./connect-page";
 import { InboxPage } from "./inbox-page";
 import { MemoryProvider, useMemory } from "./memory-context";
@@ -47,6 +48,7 @@ function CurrentPage() {
   if (!projects || !inbox) {
     return problem ? <LoadFailed message={problem} onRetry={() => void reload()} /> : <Loading />;
   }
+  if (path === ACCOUNT_PATH) return <AccountPage />;
   if (path === INBOX_PATH) return <InboxPage inbox={inbox} />;
   if (path === MEMORY_PATH) return <OverviewPage projects={projects} />;
   if (own) return <OwnProjectPage key={own.id} project={own} />;
