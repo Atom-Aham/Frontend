@@ -88,6 +88,21 @@ export const refreshTokens = (request: Request, clientId: string, refresh: strin
 export const revokeToken = (request: Request, clientId: string, token: string) =>
   post(request, "/oauth/revoke", { client_id: clientId, token });
 
+/**
+ * One of the service's `/account` calls. They are not tools, so AI apps can't make them.
+ * Null when the access token is no longer good.
+ */
+export async function callAccount(access: string, path: string, body?: object): Promise<Response | null> {
+  const response = await fetch(`${MEMORY_URL}/account/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+  return response.status === 401 ? null : response;
+}
+
 /** Null when the access token is no longer good. */
 export async function callTool(access: string, name: string, input: unknown): Promise<ToolReply | null> {
   const response = await fetch(MCP_URL, {

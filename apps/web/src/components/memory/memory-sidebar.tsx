@@ -3,10 +3,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Folder, Inbox, LayoutGrid, Plug, UserRound, Users } from "lucide-react";
+import { Folder, Inbox, LayoutGrid, Plug, Settings, UserRound, Users } from "lucide-react";
 import { Logo } from "@/components/atom/logo";
 import { signOut } from "@/lib/memory/client";
-import { CONNECT_PATH, INBOX_PATH, MEMORY_PATH, projectPath } from "@/lib/paths";
+import { ACCOUNT_PATH, CONNECT_PATH, INBOX_PATH, MEMORY_PATH, projectPath } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 import { useMemory, waitingCount } from "./memory-context";
 
@@ -62,6 +62,7 @@ export function MemorySidebar() {
           ),
         )}
         {link(CONNECT_PATH, <Plug aria-hidden="true" />, "Connect an AI")}
+        {link(ACCOUNT_PATH, <Settings aria-hidden="true" />, "Account")}
         {!!projects?.owned.length && <GroupTitle>Your projects</GroupTitle>}
         {projects?.owned.map((project) =>
           link(

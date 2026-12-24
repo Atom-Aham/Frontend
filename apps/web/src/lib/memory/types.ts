@@ -48,7 +48,31 @@ export type Note = {
   updated_at: string;
 };
 
-export type NoteList = { notes: Note[]; omitted: number };
+export type NoteList = {
+  notes: Note[];
+  omitted: number;
+  /** Where to read on, when there is more. */
+  next_offset?: number;
+};
+
+/** One page of everything the person owns. */
+export type ExportPage = {
+  projects: unknown[];
+  notes: unknown[];
+  /** Only on the first page. */
+  questions?: unknown[];
+  next_offset?: number;
+};
+
+/** An AI app, or this website, that is signed in to the account. */
+export type ConnectedApp = {
+  client_id: string;
+  name: string | null;
+  connected_at: string;
+  last_active_at: string;
+  /** The one asking: this website. */
+  current: boolean;
+};
 
 export type Question = {
   id: string;
@@ -83,7 +107,7 @@ export type MemoryTools = {
   whoami: { input: Record<string, never>; output: { account: Person & { id: string } } };
   list_projects: { input: Record<string, never>; output: ProjectList };
   recall: {
-    input: { project_id?: string; query?: string; kind?: NoteKind; include_outdated?: boolean };
+    input: { project_id?: string; query?: string; include_outdated?: boolean; offset?: number };
     output: NoteList;
   };
   remember: {
@@ -91,10 +115,16 @@ export type MemoryTools = {
     output: { saved: boolean; note: Note; replaced: Note[]; outdated_dependents: string[] };
   };
   update_note: {
-    input: Partial<NoteFields> & { note_id: string; status?: Note["status"] };
+    input: Partial<NoteFields> & { note_id: string; status?: Note["status"]; move_to_project_id?: string };
     output: { note: Note; outdated_dependents: string[] };
   };
   delete_note: { input: { note_id: string }; output: { deleted_id: string; outdated_dependents: string[] } };
+  rename_project: { input: { project_id: string; name: string }; output: { project: ProjectRef } };
+  delete_project: {
+    input: { project_id: string; confirm_name: string };
+    output: { deleted_project_id: string; deleted_notes: number };
+  };
+  export_notes: { input: { offset?: number }; output: ExportPage };
   share_project: {
     input: { project_id: string; email: string; action: "share" | "unshare" };
     output: { status: "invited" | "shared" | "unshared"; notes: Note[]; omitted: number };
@@ -119,6 +149,9 @@ export const MEMORY_TOOLS: readonly MemoryTool[] = [
   "remember",
   "update_note",
   "delete_note",
+  "rename_project",
+  "delete_project",
+  "export_notes",
   "share_project",
   "accept_project",
   "leave_project",
