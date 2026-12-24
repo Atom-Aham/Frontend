@@ -55,21 +55,24 @@ export function NoteCard({ note, showProject = false, onChanged }: {
             <Button variant="ghost" size="icon-lg" aria-label="Edit note" title="Edit" onClick={() => setOpen("edit")}>
               <Pencil aria-hidden="true" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              disabled={isBusy}
-              aria-label={isOutdated ? "Mark note as current" : "Mark note as out of date"}
-              title={isOutdated ? "Mark as current" : "Mark as out of date"}
-              onClick={() =>
-                void run(async () => {
-                  await memory("update_note", { note_id: note.id, status: isOutdated ? "current" : "outdated" });
-                  await changed();
-                })
-              }
-            >
-              {isOutdated ? <RotateCcw aria-hidden="true" /> : <History aria-hidden="true" />}
-            </Button>
+            {/* The service refuses to bring back a note that a newer one replaced. */}
+            {!(isOutdated && note.replaced_by) && (
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                disabled={isBusy}
+                aria-label={isOutdated ? "Mark note as current" : "Mark note as out of date"}
+                title={isOutdated ? "Mark as current" : "Mark as out of date"}
+                onClick={() =>
+                  void run(async () => {
+                    await memory("update_note", { note_id: note.id, status: isOutdated ? "current" : "outdated" });
+                    await changed();
+                  })
+                }
+              >
+                {isOutdated ? <RotateCcw aria-hidden="true" /> : <History aria-hidden="true" />}
+              </Button>
+            )}
             <Button variant="ghost" size="icon-lg" aria-label="Delete note" title="Delete" onClick={() => setOpen("delete")}>
               <Trash2 aria-hidden="true" />
             </Button>
