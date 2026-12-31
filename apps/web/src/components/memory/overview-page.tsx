@@ -90,7 +90,10 @@ export function OverviewPage({ projects }: { projects: ProjectList }) {
         <section aria-live="polite">
           <SectionTitle count={found.notes.length + found.omitted}>Notes for “{found.query}”</SectionTitle>
           {found.notes.length === 0 && (
-            <p className="text-muted-foreground">No current note has those words. Try fewer or other words.</p>
+            <p className="text-muted-foreground">
+              None of your own notes has those words. Try fewer or other words
+              {shared.length > 0 ? ", or open a project shared with you" : ""}.
+            </p>
           )}
           <ul className="space-y-3">
             {found.notes.map((note) => (

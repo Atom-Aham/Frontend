@@ -47,7 +47,7 @@ export function MemorySidebar() {
       <nav
         ref={list}
         aria-label="Memory"
-        className="relative order-last flex w-full min-w-0 gap-1 overflow-x-auto py-1 lg:order-none lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:py-0"
+        className="relative order-last flex w-full min-w-0 gap-1 overflow-x-auto py-1 max-lg:pr-12 max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] lg:order-none lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:py-0"
       >
         {link(MEMORY_PATH, <LayoutGrid aria-hidden="true" />, "Overview")}
         {link(
