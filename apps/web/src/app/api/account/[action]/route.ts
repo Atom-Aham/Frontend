@@ -10,7 +10,8 @@ const ACTIONS: Record<string, { path: string; isRead?: boolean }> = {
   delete: { path: "delete" },
 };
 
-const problem = (status: number, error: string) => NextResponse.json({ error }, { status });
+const problem = (status: number, error: string, extra?: object) =>
+  NextResponse.json({ error, ...extra }, { status });
 
 /** Passes one account change on to the memory service, which checks the password. */
 export async function POST(request: NextRequest, { params }: RouteContext<"/api/account/[action]">) {
@@ -29,7 +30,8 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
   try {
     const reply = await callAccount(access, known.path, known.isRead ? undefined : input);
     if (!reply) {
-      const response = problem(401, "Please sign in again.");
+      // `refused`: the service turned this token down, which a fresh one should never meet.
+      const response = problem(401, "Please sign in again.", { refused: true });
       response.cookies.delete(ACCESS_COOKIE);
       return response;
     }

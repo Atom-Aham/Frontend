@@ -8,10 +8,13 @@ import type { Tokens } from "./service";
 export const ACCESS_COOKIE = "atom-access";
 /** "<client id>~<refresh token>". A refresh token only works with the client it was made for. */
 export const REFRESH_COOKIE = "atom-refresh";
+/** This browser's client at the memory service. It is not secret, and stays after signing out. */
+export const CLIENT_COOKIE = "atom-client";
 /** Keeps a sign-in together between leaving for the service and coming back. */
 export const SIGN_IN_COOKIE = "atom-signing-in";
 
 const MONTH = 60 * 60 * 24 * 30;
+const YEAR = 60 * 60 * 24 * 365;
 
 const options = (request: NextRequest, maxAge: number) => ({
   httpOnly: true,
@@ -43,6 +46,7 @@ export const isSignedIn = (request: NextRequest) =>
 export type SigningIn = { clientId: string; state: string; verifier: string; next: string };
 
 export function saveSigningIn(request: NextRequest, response: NextResponse, value: SigningIn) {
+  response.cookies.set(CLIENT_COOKIE, value.clientId, options(request, YEAR));
   response.cookies.set(SIGN_IN_COOKIE, JSON.stringify(value), options(request, 60 * 15));
 }
 

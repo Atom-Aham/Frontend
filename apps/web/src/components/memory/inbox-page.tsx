@@ -133,7 +133,11 @@ function QuestionCard({ question, isForMe = false }: { question: Question; isFor
         )}
         {question.answer === null && !isForMe && (
           <p className="mt-3 text-sm text-muted-foreground">
-            {question.has_access ? "No answer yet." : "You can't read this project any more, so an answer won't show here."}
+            {question.has_access
+              ? "No answer yet."
+              : question.answered_at
+                ? "Answered. You can't read this project any more, so the answer is hidden."
+                : "You can't read this project any more, so an answer won't show here."}
           </p>
         )}
         {question.answer === null && isForMe && !question.has_access && (
@@ -141,6 +145,7 @@ function QuestionCard({ question, isForMe = false }: { question: Question; isFor
         )}
         {question.answer === null && isForMe && question.has_access && (
           <form
+            data-unsaved={answer.trim() ? true : undefined}
             className="mt-3 space-y-3"
             onSubmit={(event) => {
               event.preventDefault();

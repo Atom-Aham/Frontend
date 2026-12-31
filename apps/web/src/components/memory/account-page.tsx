@@ -137,12 +137,14 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
   const { account } = useMemory();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const { isBusy, problem, run } = useChange();
+  const [again, setAgain] = useState("");
+  const { isBusy, problem, setProblem, run } = useChange();
   return (
     <form
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
+        if (next !== again) return setProblem("The two new passwords don't match.");
         if (await run(() => calls.changePassword(current, next))) onChanged();
       }}
     >
@@ -177,9 +179,23 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
           />
         )}
       </Field>
+      <Field label="New password again">
+        {(id) => (
+          <Input
+            id={id}
+            type="password"
+            autoComplete="new-password"
+            required
+            maxLength={128}
+            value={again}
+            onChange={(event) => setAgain(event.target.value)}
+            className="h-10"
+          />
+        )}
+      </Field>
       <Problem>{problem}</Problem>
       <div className="flex justify-end">
-        <Button type="submit" className="h-10 px-4" disabled={isBusy || !current || !next}>
+        <Button type="submit" className="h-10 px-4" disabled={isBusy || !current || !next || !again}>
           {isBusy ? "Changing…" : "Change password"}
         </Button>
       </div>

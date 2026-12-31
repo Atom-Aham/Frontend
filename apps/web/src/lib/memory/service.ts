@@ -36,8 +36,30 @@ async function post(request: Request, path: string, body: object) {
   throw response.status === 400 || response.status === 401 ? new RefusedError(message) : new Error(message);
 }
 
+/**
+ * Where to send the browser to sign in. The service limits how many clients one
+ * address may register, so a browser keeps using the one it has (`saved`).
+ */
+export async function startSignIn(
+  request: Request,
+  saved: string | undefined,
+  callback: string,
+  state: string,
+  verifier: string,
+): Promise<{ clientId: string; address: URL }> {
+  if (saved) {
+    const address = signInAddress(saved, callback, state, verifier);
+    // The sign-in page itself says whether the service still knows the client.
+    const { status } = await fetch(address, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT) });
+    if (status >= 500) throw new Error(`/oauth/authorize answered ${status}`);
+    if (status < 400) return { clientId: saved, address };
+  }
+  const clientId = await registerWebsite(request, callback);
+  return { clientId, address: signInAddress(clientId, callback, state, verifier) };
+}
+
 /** Introduces this website to the service, which then allows `callback` as the way back. */
-export async function registerWebsite(request: Request, callback: string): Promise<string> {
+async function registerWebsite(request: Request, callback: string): Promise<string> {
   const { client_id } = await post(request, "/oauth/register", {
     client_name: "ATOM website",
     redirect_uris: [callback],
@@ -47,7 +69,7 @@ export async function registerWebsite(request: Request, callback: string): Promi
   return client_id;
 }
 
-export function signInAddress(clientId: string, callback: string, state: string, verifier: string): URL {
+function signInAddress(clientId: string, callback: string, state: string, verifier: string): URL {
   const url = new URL(`${MEMORY_URL}/oauth/authorize`);
   url.search = new URLSearchParams({
     response_type: "code",
