@@ -3,7 +3,8 @@ import { callTool } from "@/lib/memory/service";
 import { ACCESS_COOKIE, isFromThisSite } from "@/lib/memory/session";
 import { isMemoryTool } from "@/lib/memory/types";
 
-const problem = (status: number, error: string) => NextResponse.json({ error }, { status });
+const problem = (status: number, error: string, extra?: object) =>
+  NextResponse.json({ error, ...extra }, { status });
 
 /** Passes one call on to the memory service with the visitor's own token, which checks the rest. */
 export async function POST(request: NextRequest, { params }: RouteContext<"/api/memory/[tool]">) {
@@ -21,7 +22,8 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
   try {
     const reply = await callTool(access, tool, input);
     if (!reply) {
-      const response = problem(401, "Please sign in again.");
+      // `refused`: the service turned this token down, which a fresh one should never meet.
+      const response = problem(401, "Please sign in again.", { refused: true });
       response.cookies.delete(ACCESS_COOKIE);
       return response;
     }

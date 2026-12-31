@@ -14,8 +14,18 @@ export const memory = <T extends MemoryTool>(tool: T, input: MemoryTools[T]["inp
 /** Renews the session once if it ran out. */
 async function call<T>(path: string, input: object = {}): Promise<T> {
   let response = await send(path, input);
-  if (response.status === 401 && (await renew())) response = await send(path, input);
+  if (response.status === 401 && (await renew())) {
+    response = await send(path, input);
+    // Just renewed and still refused: end the session, or every page would renew it for ever.
+    if (response.status === 401 && (await response.json().catch(() => null))?.refused) {
+      await fetch("/auth/memory/sign-out", { method: "POST" }).catch(() => {});
+    }
+  }
   if (response.status === 401) {
+    // Leaving would lose what is typed. Signing in from another tab signs this one in too.
+    if (document.querySelector("[data-unsaved]")) {
+      throw new MemoryError("You're signed out. Sign in from a new tab, then try again here.");
+    }
     const here = window.location.pathname;
     window.location.replace(`/sign-in?next=${encodeURIComponent(here)}`);
     // The page is leaving. Don't flash an error on the way out.

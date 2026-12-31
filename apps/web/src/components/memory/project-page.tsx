@@ -99,6 +99,7 @@ export function SharedProjectPage({ project }: { project: SharedProject }) {
         text="The answer shows up in your inbox."
       >
         <form
+          data-unsaved={question.trim() ? true : undefined}
           className="space-y-4"
           onSubmit={async (event) => {
             event.preventDefault();

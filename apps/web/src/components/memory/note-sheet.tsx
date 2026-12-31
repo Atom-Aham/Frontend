@@ -95,6 +95,7 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
 
   return (
     <form
+      data-unsaved={text !== (note?.text ?? "") || undefined}
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
