@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode } from "@/lib/memory/service";
 import { readSigningIn, saveSession, SIGN_IN_COOKIE } from "@/lib/memory/session";
+import { callbackUrl } from "@/lib/memory/settings";
 import { safeNextPath } from "@/lib/next-path";
 
 /** The memory service sends people back here with a code, which becomes their session. */
@@ -9,14 +10,16 @@ export async function GET(request: NextRequest) {
   const started = readSigningIn(request);
   const code = searchParams.get("code");
 
-  let problem = "expired";
+  // No cookie means it took too long, or started elsewhere. With one, no code means the person or
+  // the service stopped it.
+  let problem = !started || searchParams.get("state") !== started.state ? "expired" : "cancelled";
   if (started && code && searchParams.get("state") === started.state) {
     try {
       const tokens = await exchangeCode(request, {
         clientId: started.clientId,
         code,
         verifier: started.verifier,
-        callback: new URL("/auth/memory/callback", request.url).href,
+        callback: callbackUrl(request.url),
       });
       const response = NextResponse.redirect(new URL(safeNextPath(started.next), request.url));
       saveSession(request, response, started.clientId, tokens);

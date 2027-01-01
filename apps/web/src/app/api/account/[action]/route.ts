@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { callAccount } from "@/lib/memory/service";
-import { ACCESS_COOKIE, endSession, isFromThisSite } from "@/lib/memory/session";
+import {
+  ACCESS_COOKIE,
+  CLIENT_COOKIE,
+  endSession,
+  isFromThisSite,
+  readRefresh,
+  saveSession,
+} from "@/lib/memory/session";
 
 /** What the account page may ask for, and where the memory service answers it. */
 const ACTIONS: Record<string, { path: string; isRead?: boolean }> = {
@@ -40,10 +47,23 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
     const body = await reply.json();
     if (!reply.ok) {
       const message = typeof body?.error === "string" ? body.error : "That didn't work. Try again in a moment.";
-      return problem(reply.status, message);
+      const response = problem(reply.status, message);
+      const wait = reply.headers.get("retry-after");
+      if (wait) response.headers.set("Retry-After", wait);
+      return response;
     }
-    const response = NextResponse.json(body);
-    if (action === "delete") endSession(response);
+    // A password change replaces every token, including this browser's. They must never reach the page.
+    const { access_token, refresh_token, expires_in, ...shown } = body ?? {};
+    const response = NextResponse.json(shown);
+    const clientId = readRefresh(request)?.clientId ?? request.cookies.get(CLIENT_COOKIE)?.value;
+    if (clientId && typeof access_token === "string" && typeof refresh_token === "string") {
+      const tokens = { access: access_token, refresh: refresh_token, expiresIn: Number(expires_in) || 3600 };
+      saveSession(request, response, clientId, tokens);
+    }
+    if (action === "delete") {
+      endSession(response);
+      response.cookies.delete(CLIENT_COOKIE);
+    }
     return response;
   } catch (error) {
     // Never the input: it can hold a password.

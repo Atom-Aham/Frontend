@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSignedIn } from "@/lib/memory/session";
 import { safeNextPath } from "@/lib/next-path";
 
+/** The parked demo chat's addresses. Remove this, and the /c redirect, to bring it back. */
+const PARKED = /^\/(api\/(conversations|plans|findings|understanding)|auth\/callback)(\/|$)/;
+
 /**
  * Runs before the sign-in page or the dashboard opens. Sends visitors to sign
  * in, and signed-in people past it. The landing page is open to everyone.
@@ -10,6 +13,8 @@ import { safeNextPath } from "@/lib/next-path";
  */
 export function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
+
+  if (PARKED.test(pathname)) return new NextResponse(null, { status: 404 });
 
   if (pathname === "/sign-in") {
     if (!isSignedIn(request)) return NextResponse.next();
@@ -23,4 +28,14 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(signIn);
 }
 
-export const config = { matcher: ["/memory/:path*", "/sign-in"] };
+export const config = {
+  matcher: [
+    "/memory/:path*",
+    "/sign-in",
+    "/auth/callback",
+    "/api/conversations/:path*",
+    "/api/plans/:path*",
+    "/api/findings/:path*",
+    "/api/understanding/:path*",
+  ],
+};
