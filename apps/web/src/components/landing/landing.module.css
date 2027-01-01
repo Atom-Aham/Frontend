@@ -118,7 +118,10 @@
 }
 
 .poster {
-  background: #000000 url("/landing/poster.webp") center / cover no-repeat;
+  /* The picture isn't in the repository yet. Without it, a dim still stands in. */
+  background:
+    url("/landing/poster.webp") center / cover no-repeat,
+    radial-gradient(ellipse at 70% 25%, #1b2440 0%, #070a14 45%, #000000 80%);
 }
 
 /* Two players take turns (see hero-video.tsx): the next one fades in on top. */
