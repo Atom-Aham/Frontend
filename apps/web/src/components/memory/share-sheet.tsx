@@ -44,6 +44,7 @@ export function ShareSheet({ isOpen, onClose, project, hiddenCount }: {
       }`}
     >
       <form
+        data-unsaved={email.trim() ? true : undefined}
         className="flex gap-2"
         onSubmit={async (event) => {
           event.preventDefault();

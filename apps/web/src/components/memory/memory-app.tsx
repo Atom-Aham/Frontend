@@ -48,11 +48,34 @@ function CurrentPage() {
   if (!projects || !inbox) {
     return problem ? <LoadFailed message={problem} onRetry={() => void reload()} /> : <Loading />;
   }
-  if (path === ACCOUNT_PATH) return <AccountPage />;
-  if (path === INBOX_PATH) return <InboxPage inbox={inbox} />;
-  if (path === MEMORY_PATH) return <OverviewPage projects={projects} />;
-  if (own) return <OwnProjectPage key={own.id} project={own} />;
-  if (shared) return <SharedProjectPage key={shared.id} project={shared} />;
+  const page =
+    path === ACCOUNT_PATH ? (
+      <AccountPage />
+    ) : path === INBOX_PATH ? (
+      <InboxPage inbox={inbox} />
+    ) : path === MEMORY_PATH ? (
+      <OverviewPage projects={projects} />
+    ) : own ? (
+      <OwnProjectPage key={own.id} project={own} />
+    ) : shared ? (
+      <SharedProjectPage key={shared.id} project={shared} />
+    ) : (
+      <Missing />
+    );
+  return (
+    <>
+      {/* What is on screen stays, but it may be old. */}
+      {problem && (
+        <div className="mb-6">
+          <LoadFailed message={problem} onRetry={() => void reload()} />
+        </div>
+      )}
+      {page}
+    </>
+  );
+}
+
+function Missing() {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">This project isn&apos;t here</h1>

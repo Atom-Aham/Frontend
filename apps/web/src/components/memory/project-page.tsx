@@ -55,7 +55,7 @@ export function OwnProjectPage({ project }: { project: OwnedProject }) {
         </Button>
       </PageHeader>
       <Notes {...notes} emptyText="Write the first note, or tell a connected AI about it." />
-      <NoteSheet isOpen={open === "note"} onClose={() => setOpen(null)} projectId={project.id} onSaved={notes.reload} />
+      <NoteSheet isOpen={open === "note"} onClose={() => setOpen(null)} projectId={project.id} />
       <ShareSheet
         isOpen={open === "share"}
         onClose={() => setOpen(null)}
@@ -142,7 +142,7 @@ export function SharedProjectPage({ project }: { project: SharedProject }) {
   );
 }
 
-/** A project's notes, read again when the project has changed somewhere else. */
+/** A project's notes, read again whenever the project changes, here or elsewhere. */
 function useNotes(projectId: string, updatedAt: string) {
   const [list, setList] = useState<NoteList | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -220,7 +220,7 @@ function Notes({ list, problem, reload, emptyText }: ReturnType<typeof useNotes>
               <SectionTitle count={notes.length}>{kindNames[kind].many}</SectionTitle>
               <ul className="space-y-3">
                 {notes.map((note) => (
-                  <NoteCard key={note.id} note={note} onChanged={reload} />
+                  <NoteCard key={note.id} note={note} />
                 ))}
               </ul>
             </section>

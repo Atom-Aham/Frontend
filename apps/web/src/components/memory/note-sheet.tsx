@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,10 +22,20 @@ type Props = {
 
 /** Write a note, or change one. */
 export function NoteSheet({ isOpen, ...props }: Props & { isOpen: boolean }) {
+  const { reload } = useMemory();
+  // After a refused save the note may be newer than the form, so closing reads it again.
+  const isStale = useRef(false);
+  const close = () => {
+    if (isStale.current) {
+      isStale.current = false;
+      void Promise.all([props.onSaved?.(), reload()]);
+    }
+    props.onClose();
+  };
   return (
     <Sheet
       isOpen={isOpen}
-      onClose={props.onClose}
+      onClose={close}
       title={props.note ? "Edit note" : "New note"}
       text={
         props.note
@@ -34,15 +44,18 @@ export function NoteSheet({ isOpen, ...props }: Props & { isOpen: boolean }) {
       }
     >
       {/* Only there while open, so it always starts with the saved words. */}
-      <NoteForm {...props} />
+      <NoteForm {...props} onClose={close} onRefused={() => (isStale.current = true)} />
     </Sheet>
   );
 }
 
 const NEW_PROJECT = "new";
 
-function NoteForm({ onClose, note, projectId, onSaved }: Props) {
+function NoteForm({ onClose, note: latest, projectId, onSaved, onRefused }: Props & { onRefused: () => void }) {
   const { projects, reload } = useMemory();
+  // The words as they were when the form opened. Changes are measured against these, and the
+  // service refuses them if someone else changed the note since.
+  const [note] = useState(latest);
   const owned = projects?.owned ?? [];
   const [kind, setKind] = useState<NoteKind>(note?.kind ?? "fact");
   const [text, setText] = useState(note?.text ?? "");
@@ -62,25 +75,32 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
   const isMissing =
     !text.trim() || (kind === "finding" && !source.trim()) || (!note && project === NEW_PROJECT && !projectName.trim());
 
+  const fields = {
+    kind,
+    text: text.trim(),
+    private: isPrivate,
+    ...(topic.trim() ? { topic: topic.trim() } : {}),
+    ...(source.trim() ? { source: source.trim() } : {}),
+  };
+  // Only what was changed is sent: unchanged words would mark dependent notes out of date.
+  const changes = note && {
+    ...(kind !== note.kind ? { kind } : {}),
+    ...(text.trim() !== note.text.trim() ? { text: text.trim() } : {}),
+    ...(isPrivate !== (note.private ?? false) ? { private: isPrivate } : {}),
+    ...(fields.topic && fields.topic !== note.topic ? { topic: fields.topic } : {}),
+    ...(fields.source && fields.source !== note.source ? { source: fields.source } : {}),
+    ...(isMoving ? { move_to_project_id: project } : {}),
+  };
+  const isDirty = changes
+    ? Object.keys(changes).length > 0 || Boolean(removed)
+    : Boolean(text.trim() || topic.trim() || source.trim() || projectName.trim());
+
   async function save() {
     if (removed) return setProblem(`A saved ${removed} can be changed but not removed.`);
-    const fields = {
-      kind,
-      text: text.trim(),
-      private: isPrivate,
-      ...(topic.trim() ? { topic: topic.trim() } : {}),
-      ...(source.trim() ? { source: source.trim() } : {}),
-    };
+    if (note && !isDirty) return onClose();
     const isSaved = await run(async () => {
       if (note) {
-        // Sending unchanged words would mark the notes that depend on them out of date.
-        const { text: words, ...rest } = fields;
-        await memory("update_note", {
-          note_id: note.id,
-          ...rest,
-          ...(words === note.text ? {} : { text: words }),
-          ...(isMoving ? { move_to_project_id: project } : {}),
-        });
+        await memory("update_note", { note_id: note.id, if_updated_at: note.updated_at, ...changes });
       } else {
         await memory("remember", {
           ...fields,
@@ -91,11 +111,12 @@ function NoteForm({ onClose, note, projectId, onSaved }: Props) {
       await Promise.all([onSaved?.(), reload()]);
     });
     if (isSaved) onClose();
+    else if (note) onRefused();
   }
 
   return (
     <form
-      data-unsaved={text !== (note?.text ?? "") || undefined}
+      data-unsaved={isDirty || undefined}
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();

@@ -31,6 +31,7 @@ function RenameForm({ onClose, project }: Props) {
   const next = name.trim();
   return (
     <form
+      data-unsaved={name !== project.name || undefined}
       className="space-y-3"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -64,6 +65,7 @@ function DeleteForm({ project }: Props) {
   const count = project.notes.current + project.notes.outdated;
   return (
     <form
+      data-unsaved={typed ? true : undefined}
       className="space-y-3 border-t pt-5"
       onSubmit={(event) => {
         event.preventDefault();

@@ -1,4 +1,4 @@
-import { readAllNotes, readFullExport } from "./pages";
+import { readAllNotes, readAllProjects, readFullExport, readInbox } from "./pages";
 import type { ConnectedApp, MemoryTool, MemoryTools, NoteList } from "./types";
 
 /** An error with a message that is fine to show. */
@@ -65,20 +65,28 @@ export async function signOut() {
   window.location.replace("/sign-in");
 }
 
+const from = (offset: number) => (offset ? { offset } : {});
+
+export const loadProjects = () => readAllProjects((offset) => memory("list_projects", from(offset)));
+
+export const loadInbox = (pages: number) => readInbox((offset) => memory("inbox", from(offset)), pages);
+
 /** Every note in a project. The service sends them a page at a time. */
 export const loadNotes = (projectId: string): Promise<NoteList> =>
   readAllNotes((offset) =>
-    memory("recall", { project_id: projectId, include_outdated: true, ...(offset ? { offset } : {}) }),
+    memory("recall", { project_id: projectId, include_outdated: true, ...from(offset) }),
   );
 
 /** Everything the person owns, as one file to keep. */
 export const exportEverything = () =>
-  readFullExport((offset) => memory("export_notes", offset ? { offset } : {}));
+  readFullExport((offset, revision) => memory("export_notes", { ...from(offset), ...(revision && offset ? { revision } : {}) }));
 
 /** What the account page can do. A password goes through this website, never through an AI app. */
 export const account = {
   apps: () => call<{ apps: ConnectedApp[] }>("/api/account/apps"),
-  disconnect: (clientId: string) => call("/api/account/disconnect", { client_id: clientId }),
+  /** Signing another app out takes the password: AI apps hold tokens too. */
+  disconnect: (clientId: string, password: string) =>
+    call("/api/account/disconnect", { client_id: clientId, password }),
   changePassword: (current: string, next: string) =>
     call("/api/account/password", { current_password: current, new_password: next }),
   /** Also ends the session here. */

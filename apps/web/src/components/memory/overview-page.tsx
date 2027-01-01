@@ -24,7 +24,7 @@ export function OverviewPage({ projects }: { projects: ProjectList }) {
   const [found, setFound] = useState<(NoteList & { query: string }) | null>(null);
   const { isBusy, problem, run } = useChange();
   const { owned, shared_with_me: shared } = projects;
-  const isEmpty = owned.every(({ notes }) => notes.current + notes.outdated === 0);
+  const isEmpty = shared.length === 0 && owned.every(({ notes }) => notes.current + notes.outdated === 0);
 
   function search() {
     const words = query.trim();
