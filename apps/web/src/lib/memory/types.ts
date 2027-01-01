@@ -26,7 +26,12 @@ export type SharedProject = ProjectRef & {
   updated_at: string;
 };
 
-export type ProjectList = { owned: OwnedProject[]; shared_with_me: SharedProject[] };
+export type ProjectList = {
+  owned: OwnedProject[];
+  shared_with_me: SharedProject[];
+  /** Set when there are more: ask again with it as offset. */
+  next_offset?: number;
+};
 
 export type Note = {
   id: string;
@@ -62,6 +67,8 @@ export type ExportPage = {
   /** Only on the first page. */
   questions?: unknown[];
   next_offset?: number;
+  /** The same on every page while nothing changes. */
+  revision?: string;
 };
 
 /** An AI app, or this website, that is signed in to the account. */
@@ -92,6 +99,9 @@ export type Inbox = {
   questions_for_me: Question[];
   my_questions: Question[];
   recent_reads: { project: ProjectRef; reader: Person; read_at: string }[];
+  /** Everything there is, beyond this page. Missing from a service older than paging. */
+  totals?: { invites: number; questions_for_me: number; waiting_for_me: number; my_questions: number };
+  next_offset?: number;
 };
 
 type NoteFields = {
@@ -105,7 +115,7 @@ type NoteFields = {
 /** Every call the website may make: what goes in and what comes back. */
 export type MemoryTools = {
   whoami: { input: Record<string, never>; output: { account: Person & { id: string } } };
-  list_projects: { input: Record<string, never>; output: ProjectList };
+  list_projects: { input: { offset?: number }; output: ProjectList };
   recall: {
     input: { project_id?: string; query?: string; include_outdated?: boolean; offset?: number };
     output: NoteList;
@@ -115,7 +125,13 @@ export type MemoryTools = {
     output: { saved: boolean; note: Note; replaced: Note[]; outdated_dependents: string[] };
   };
   update_note: {
-    input: Partial<NoteFields> & { note_id: string; status?: Note["status"]; move_to_project_id?: string };
+    input: Partial<NoteFields> & {
+      note_id: string;
+      status?: Note["status"];
+      move_to_project_id?: string;
+      /** The updated_at that was edited, so a newer note isn't written over. */
+      if_updated_at?: string;
+    };
     output: { note: Note; outdated_dependents: string[] };
   };
   delete_note: { input: { note_id: string }; output: { deleted_id: string; outdated_dependents: string[] } };
@@ -124,14 +140,14 @@ export type MemoryTools = {
     input: { project_id: string; confirm_name: string };
     output: { deleted_project_id: string; deleted_notes: number };
   };
-  export_notes: { input: { offset?: number }; output: ExportPage };
+  export_notes: { input: { offset?: number; revision?: string }; output: ExportPage };
   share_project: {
     input: { project_id: string; email: string; action: "share" | "unshare" };
-    output: { status: "invited" | "shared" | "unshared"; notes: Note[]; omitted: number };
+    output: { status: "invited" | "shared" | "unshared" | "not_shared"; notes: Note[]; omitted: number };
   };
   accept_project: { input: { project_id: string }; output: { project: ProjectRef } };
   leave_project: { input: { project_id: string }; output: { left_project_id: string } };
-  inbox: { input: Record<string, never>; output: Inbox };
+  inbox: { input: { offset?: number }; output: Inbox };
   ask: { input: { project_id: string; question: string }; output: { question: Question } };
   answer: {
     input: { question_id: string; answer: string; save_as_note?: boolean };

@@ -13,7 +13,9 @@ import { Confirm, Empty, PageHeader, Panel, Problem, SectionTitle, useChange } f
 
 /** Invitations, questions both ways, and who read what you share. */
 export function InboxPage({ inbox }: { inbox: Inbox }) {
-  const { invites, questions_for_me: forMe, my_questions: asked, recent_reads: reads } = inbox;
+  const { invites, questions_for_me: forMe, my_questions: asked, recent_reads: reads, totals } = inbox;
+  const { showOlder } = useMemory();
+  const { isBusy, run } = useChange();
   const isEmpty = invites.length + forMe.length + asked.length + reads.length === 0;
 
   return (
@@ -24,7 +26,7 @@ export function InboxPage({ inbox }: { inbox: Inbox }) {
       )}
       {invites.length > 0 && (
         <section>
-          <SectionTitle count={invites.length}>Invitations</SectionTitle>
+          <SectionTitle count={totals?.invites ?? invites.length}>Invitations</SectionTitle>
           <ul className="space-y-3">
             {invites.map((invite) => (
               <InviteCard key={invite.project.id} invite={invite} />
@@ -34,7 +36,7 @@ export function InboxPage({ inbox }: { inbox: Inbox }) {
       )}
       {forMe.length > 0 && (
         <section>
-          <SectionTitle count={forMe.length}>Questions for you</SectionTitle>
+          <SectionTitle count={totals?.questions_for_me ?? forMe.length}>Questions for you</SectionTitle>
           <ul className="space-y-3">
             {forMe.map((question) => (
               <QuestionCard key={question.id} question={question} isForMe />
@@ -44,7 +46,7 @@ export function InboxPage({ inbox }: { inbox: Inbox }) {
       )}
       {asked.length > 0 && (
         <section>
-          <SectionTitle count={asked.length}>Questions you asked</SectionTitle>
+          <SectionTitle count={totals?.my_questions ?? asked.length}>Questions you asked</SectionTitle>
           <ul className="space-y-3">
             {asked.map((question) => (
               <QuestionCard key={question.id} question={question} />
@@ -52,9 +54,14 @@ export function InboxPage({ inbox }: { inbox: Inbox }) {
           </ul>
         </section>
       )}
+      {inbox.next_offset !== undefined && (
+        <Button variant="outline" className="h-10 px-4" disabled={isBusy} onClick={() => void run(showOlder)}>
+          {isBusy ? "Loading…" : "Show older"}
+        </Button>
+      )}
       {reads.length > 0 && (
         <section>
-          <SectionTitle>Who read your shared projects</SectionTitle>
+          <SectionTitle>Who read your shared projects lately</SectionTitle>
           <Panel className="py-2">
             <ul className="divide-y">
               {reads.map((read, i) => (

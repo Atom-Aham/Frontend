@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { callTool } from "@/lib/memory/service";
+import { BusyError, callTool } from "@/lib/memory/service";
 import { ACCESS_COOKIE, isFromThisSite } from "@/lib/memory/session";
 import { isMemoryTool } from "@/lib/memory/types";
 
@@ -19,8 +20,9 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
     return problem(400, "Something in that didn't fit. Check it and try again.");
   }
 
+  const requestId = randomUUID();
   try {
-    const reply = await callTool(access, tool, input);
+    const reply = await callTool(access, tool, input, requestId);
     if (!reply) {
       // `refused`: the service turned this token down, which a fresh one should never meet.
       const response = problem(401, "Please sign in again.", { refused: true });
@@ -29,7 +31,13 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
     }
     return reply.ok ? NextResponse.json(reply.data) : problem(400, reply.error);
   } catch (error) {
-    console.error(`[memory] ${tool} failed:`, error);
+    if (error instanceof BusyError) {
+      const wait = error.retryAfter > 90 ? `${Math.ceil(error.retryAfter / 60)} minutes` : `${error.retryAfter} seconds`;
+      const response = problem(429, `That's a lot at once. Try again in ${wait}.`);
+      response.headers.set("Retry-After", String(error.retryAfter));
+      return response;
+    }
+    console.error(`[memory] ${tool} failed (request ${requestId}):`, error);
     return problem(502, "ATOM's memory isn't answering right now. Try again in a moment.");
   }
 }

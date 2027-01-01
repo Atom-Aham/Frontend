@@ -59,6 +59,7 @@ export function useScrollScenes(root: RefObject<HTMLElement | null>) {
       { rootMargin: "0px 0px -4% 0px", threshold: 0.05 },
     );
     reveals.forEach((el) => watcher.observe(el));
+    host.setAttribute("data-ready", "");
 
     const projector = new IntersectionObserver(
       (entries) => {

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readToolReply, type ToolReply } from "./reply";
 import { MCP_URL, MEMORY_URL } from "./settings";
 
@@ -8,6 +8,13 @@ export type Tokens = { access: string; refresh: string; expiresIn: number };
 
 /** The service said no, and trying again with the same input won't help. */
 export class RefusedError extends Error {}
+
+/** The service wants a pause before it is asked again. */
+export class BusyError extends Error {
+  constructor(readonly retryAfter: number) {
+    super("The memory service is rate limiting");
+  }
+}
 
 const TIMEOUT = 15_000;
 
@@ -125,20 +132,27 @@ export async function callAccount(access: string, path: string, body?: object): 
   return response.status === 401 ? null : response;
 }
 
-/** Null when the access token is no longer good. */
-export async function callTool(access: string, name: string, input: unknown): Promise<ToolReply | null> {
+/** Null when the access token is no longer good. `requestId` also appears in the service's log. */
+export async function callTool(
+  access: string,
+  name: string,
+  input: unknown,
+  requestId: string = randomUUID(),
+): Promise<ToolReply | null> {
   const response = await fetch(MCP_URL, {
     method: "POST",
     headers: {
       authorization: `Bearer ${access}`,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
+      "x-request-id": requestId,
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: input } }),
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT),
   });
   if (response.status === 401) return null;
+  if (response.status === 429) throw new BusyError(Number(response.headers.get("retry-after")) || 60);
   if (!response.ok) throw new Error(`/mcp answered ${response.status}`);
   return readToolReply(await response.text(), response.headers.get("content-type") ?? "");
 }

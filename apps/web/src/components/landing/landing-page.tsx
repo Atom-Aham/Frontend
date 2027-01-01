@@ -85,71 +85,73 @@ export function LandingPage({ fontClasses }: { fontClasses: string }) {
       </div>
       <HeroWave className={s.atoms} />
 
-      <div className={s.page} data-dim>
-        <header className={s.header}>
-          <Link
-            href="/sign-in"
-            className={cx(b.btn, b.glass, s["sign-in"], s.appear, s["appear--soft"])}
-            style={delay("0.34s")}
-          >
-            Sign in
-          </Link>
-        </header>
+      <main>
+        <div className={s.page} data-dim>
+          <header className={s.header}>
+            <Link
+              href="/sign-in"
+              className={cx(b.btn, b.glass, s["sign-in"], s.appear, s["appear--soft"])}
+              style={delay("0.34s")}
+            >
+              Sign in
+            </Link>
+          </header>
 
-        <main id="top" className={s.hero}>
-          <div className={s["hero-copy"]}>
-            <div className={cx(s["hero-logo"], s.appear, s["appear--scale"])} style={delay("0.08s")}>
-              <Logo animated className="gap-[0.42em]" />
-            </div>
+          <div id="top" className={s.hero}>
+            <div className={s["hero-copy"]}>
+              <div className={cx(s["hero-logo"], s.appear, s["appear--scale"])} style={delay("0.08s")}>
+                <Logo animated className="gap-[0.42em]" />
+              </div>
 
-            <h1>
-              <span className={s["headline-line"]}>
-                <span className={cx(s.appear, s["appear--mask"])} style={{ ...delay("0.42s"), display: "block" }}>
-                  Where <em>everything</em> begins.
+              <h1>
+                <span className={s["headline-line"]}>
+                  <span className={cx(s.appear, s["appear--mask"])} style={{ ...delay("0.42s"), display: "block" }}>
+                    Where <em>everything</em> begins.
+                  </span>
                 </span>
-              </span>
-            </h1>
+              </h1>
 
-            <p className={cx(s.lede, s.appear, s["appear--soft"])} style={delay("0.7s")}>
-              Tell one AI, and the others know too. ATOM keeps what matters, and you stay in charge of it.
-            </p>
+              <p className={cx(s.lede, s.appear, s["appear--soft"])} style={delay("0.7s")}>
+                Tell one AI, and the others know too. ATOM keeps what matters, and you stay in charge of it.
+              </p>
 
-            <div className={s["hero-actions"]}>
-              <Link
-                href="/sign-in"
-                className={cx(b.btn, b.solid, s.appear, s["appear--btn"])}
-                style={delay("0.96s")}
-              >
-                Get started
-              </Link>
-              <a
-                href="#how-it-works"
-                className={cx(b.btn, b.glass, s.appear, s["appear--btn"])}
-                style={delay("1.10s")}
-              >
-                See how it works
-              </a>
+              <div className={s["hero-actions"]}>
+                <Link
+                  href="/sign-in"
+                  className={cx(b.btn, b.solid, s.appear, s["appear--btn"])}
+                  style={delay("0.96s")}
+                >
+                  Get started
+                </Link>
+                <a
+                  href="#how-it-works"
+                  className={cx(b.btn, b.glass, s.appear, s["appear--btn"])}
+                  style={delay("1.10s")}
+                >
+                  See how it works
+                </a>
+              </div>
             </div>
           </div>
-        </main>
 
-        <footer className={s.stats}>
-          <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.12s")}>
-            <WorkflowIcon />
-            Saves what matters while you work
-          </p>
-          <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.28s")}>
-            <SourcesIcon />
-            Every note is yours to change
-          </p>
-          <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.44s")}>
-            <TeamIcon />
-            Share a project with a friend
-          </p>
-        </footer>
-      </div>
+          <footer className={s.stats}>
+            <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.12s")}>
+              <WorkflowIcon />
+              Saves what matters while you work
+            </p>
+            <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.28s")}>
+              <SourcesIcon />
+              Every note is yours to change
+            </p>
+            <p className={cx(s.stat, s.appear, s["appear--stat"])} style={delay("1.44s")}>
+              <TeamIcon />
+              Share a project with a friend
+            </p>
+          </footer>
+        </div>
 
-      <LandingSections />
+        <LandingSections />
+      </main>
 
       <div className={cx(s["float-bar"], "glass-panel", isPastHero && s["float-on"])} inert={!isPastHero}>
         <a href="#top" className={s["float-logo"]} aria-label="ATOM, back to top">

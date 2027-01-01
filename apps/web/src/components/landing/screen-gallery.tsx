@@ -224,7 +224,6 @@ function BigScreen({
         close();
       }}
       onClick={close}
-      onWheel={close}
       onPointerMove={(event) => {
         cursor.current = { x: event.clientX, y: event.clientY };
         if (event.pointerType !== "mouse") return;

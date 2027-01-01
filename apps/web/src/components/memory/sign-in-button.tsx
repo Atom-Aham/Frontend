@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 const problems: Record<string, string> = {
   expired: "That sign-in took too long or was started in another browser. Please try again.",
+  cancelled: "Sign-in wasn't finished. Nothing changed.",
   service: "ATOM's memory isn't answering right now. Try again in a moment.",
 };
 

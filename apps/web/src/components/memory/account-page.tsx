@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format";
 import { account as calls, exportEverything, messageOf } from "@/lib/memory/client";
 import type { ConnectedApp } from "@/lib/memory/types";
 import { useMemory } from "./memory-context";
-import { Confirm, Field, LoadFailed, Loading, PageHeader, Panel, Problem, SectionTitle, Sheet, useChange } from "./parts";
+import { Field, LoadFailed, Loading, PageHeader, Panel, Problem, SectionTitle, Sheet, useChange } from "./parts";
 
 /** Who you are to ATOM, which apps can read your memory, and how to take it all with you. */
 export function AccountPage() {
@@ -76,17 +76,24 @@ function Apps() {
           </ul>
         </Panel>
       )}
-      <Confirm
+      <Sheet
         isOpen={leaving !== null}
         onClose={() => setLeaving(null)}
         title={`Disconnect ${leaving ? appName(leaving) : "this app"}?`}
         text="It can't read or save your notes until you sign in from it again. The notes it saved stay."
-        action="Disconnect"
-        onConfirm={async () => {
-          if (leaving) await calls.disconnect(leaving.client_id);
-          await load();
-        }}
-      />
+      >
+        {leaving && (
+          <PasswordToConfirm
+            action="Disconnect"
+            busy="Disconnecting…"
+            onConfirm={async (password) => {
+              await calls.disconnect(leaving.client_id, password);
+              setLeaving(null);
+              await load();
+            }}
+          />
+        )}
+      </Sheet>
     </section>
   );
 }
@@ -141,6 +148,7 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
   const { isBusy, problem, setProblem, run } = useChange();
   return (
     <form
+      data-unsaved={current || next || again ? true : undefined}
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -258,24 +266,39 @@ function DeleteAccount() {
         title="Delete your account?"
         text="Everything goes for good, and people you share with lose access. This can't be undone."
       >
-        <DeleteForm />
+        <PasswordToConfirm
+          action="Delete everything"
+          busy="Deleting…"
+          onConfirm={async (password) => {
+            await calls.remove(password);
+            // A fresh page load, so nothing of this person stays in memory.
+            window.location.replace("/");
+          }}
+        />
       </Sheet>
     </section>
   );
 }
 
-function DeleteForm() {
+/** A change the service only makes for someone who knows the password. */
+function PasswordToConfirm({ action, busy, onConfirm }: {
+  action: string;
+  busy: string;
+  onConfirm: (password: string) => Promise<unknown>;
+}) {
+  const { account } = useMemory();
   const [password, setPassword] = useState("");
   const { isBusy, problem, run } = useChange();
   return (
     <form
+      data-unsaved={password ? true : undefined}
       className="space-y-4"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        // A fresh page load, so nothing of this person stays in memory.
-        if (await run(() => calls.remove(password))) window.location.replace("/");
+        void run(() => onConfirm(password));
       }}
     >
+      <input type="email" autoComplete="username" value={account?.email ?? ""} readOnly hidden />
       <Field label="Your password">
         {(id) => (
           <Input
@@ -293,7 +316,7 @@ function DeleteForm() {
       <Problem>{problem}</Problem>
       <div className="flex justify-end">
         <Button type="submit" variant="destructive" className="h-10 px-4" disabled={isBusy || !password}>
-          {isBusy ? "Deleting…" : "Delete everything"}
+          {isBusy ? busy : action}
         </Button>
       </div>
     </form>

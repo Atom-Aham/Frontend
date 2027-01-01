@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
@@ -107,10 +107,13 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function useChange() {
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // State changes only on the next render, and a second click can come before it.
+  const isRunning = useRef(false);
 
   /** True when it worked. */
   async function run(change: () => Promise<unknown>): Promise<boolean> {
-    if (isBusy) return false;
+    if (isRunning.current) return false;
+    isRunning.current = true;
     setIsBusy(true);
     setProblem(null);
     try {
@@ -120,6 +123,7 @@ export function useChange() {
       setProblem(messageOf(error));
       return false;
     } finally {
+      isRunning.current = false;
       setIsBusy(false);
     }
   }
