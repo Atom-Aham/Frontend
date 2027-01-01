@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/next-path";
 import { randomSecret, startSignIn } from "@/lib/memory/service";
 import { CLIENT_COOKIE, saveSigningIn } from "@/lib/memory/session";
-import { callbackUrl } from "@/lib/memory/settings";
+import { callbackUrl, siteUrl } from "@/lib/memory/settings";
 
 /** Sends the visitor to the memory service, where they sign in or create an account. */
 export async function GET(request: NextRequest) {
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("[memory] sign-in didn't start:", error);
-    const signIn = new URL("/sign-in", request.url);
+    const signIn = siteUrl("/sign-in", request.url);
     signIn.searchParams.set("problem", "service");
     signIn.searchParams.set("next", next);
     return NextResponse.redirect(signIn);

@@ -1,5 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import type { Tokens } from "./service";
+import { siteUrl } from "./settings";
 
 /**
  * The signed-in session, in cookies that scripts on the page can't read.
@@ -19,7 +20,7 @@ const YEAR = 60 * 60 * 24 * 365;
 const options = (request: NextRequest, maxAge: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,
-  secure: request.nextUrl.protocol === "https:",
+  secure: siteUrl("/", request.url).protocol === "https:",
   path: "/",
   maxAge,
 });
@@ -64,5 +65,5 @@ export function readSigningIn(request: NextRequest): SigningIn | null {
 export function isFromThisSite(request: NextRequest): boolean {
   const site = request.headers.get("sec-fetch-site");
   if (site) return site === "same-origin";
-  return request.headers.get("origin") === request.nextUrl.origin;
+  return request.headers.get("origin") === siteUrl("/", request.url).origin;
 }

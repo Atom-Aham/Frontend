@@ -136,3 +136,24 @@ test("sends visitors to sign in and hides the parked chat's addresses", () => {
     expect(open(path, session).status).toBe(404);
   }
 });
+
+test("sends people to the public address when a proxy hides it", async () => {
+  const hidden = (path: string, cookies: Record<string, string> = {}) =>
+    proxy(new NextRequest(`http://10.0.0.5:3000${path}`, { headers: { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; ") } }));
+  process.env.SITE_URL = SITE;
+  try {
+    service(() => Response.json(tokens));
+    expect(hidden("/memory").headers.get("location")).toBe(`${SITE}/sign-in?next=%2Fmemory`);
+    const back = await callback(new NextRequest("http://10.0.0.5:3000/auth/memory/callback?code=c&state=s", { headers: { cookie: `atom-signing-in=${encodeURIComponent(signingIn)}` } }));
+    expect(back.headers.get("location")).toBe(`${SITE}/memory/inbox`);
+    expect(set(back)).toMatch(/atom-refresh=.*Secure/i);
+    const posted = await tool(
+      new NextRequest("http://10.0.0.5:3000/api/memory/whoami", { method: "POST", headers: { origin: SITE, cookie: "atom-access=at" }, body: "{}" }),
+      params({ tool: "whoami" }) as never,
+    );
+    expect(posted.status).not.toBe(403); // the origin check knows the public address
+  } finally {
+    delete process.env.SITE_URL;
+  }
+  expect(hidden("/memory").headers.get("location")).toBe("http://10.0.0.5:3000/sign-in?next=%2Fmemory");
+});

@@ -5,9 +5,11 @@ export const MEMORY_URL = (
   (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8080" : "https://api.atom.ahamtatva.in")
 ).replace(/\/+$/, "");
 
-/** Where the service sends people back after sign-in. SITE_URL fixes the public address when a proxy hides it. */
-export const callbackUrl = (requestUrl: string) =>
-  new URL("/auth/memory/callback", process.env.SITE_URL?.trim() || requestUrl).href;
+/** An address on this website. SITE_URL fixes the public one when a proxy hides it. */
+export const siteUrl = (path: string, requestUrl: string) => new URL(path, process.env.SITE_URL?.trim() || requestUrl);
+
+/** Where the service sends people back after sign-in. */
+export const callbackUrl = (requestUrl: string) => siteUrl("/auth/memory/callback", requestUrl).href;
 
 /** The address people paste into their AI app. */
 export const MCP_URL = `${MEMORY_URL}/mcp`;

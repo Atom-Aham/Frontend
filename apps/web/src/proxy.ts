@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isSignedIn } from "@/lib/memory/session";
+import { siteUrl } from "@/lib/memory/settings";
 import { safeNextPath } from "@/lib/next-path";
 
 /** The parked demo chat's addresses. Remove this, and the /c redirect, to bring it back. */
@@ -18,12 +19,12 @@ export function proxy(request: NextRequest) {
 
   if (pathname === "/sign-in") {
     if (!isSignedIn(request)) return NextResponse.next();
-    return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), request.url));
+    return NextResponse.redirect(siteUrl(safeNextPath(searchParams.get("next")), request.url));
   }
   if (isSignedIn(request)) return NextResponse.next();
 
   // Come back to this page after signing in.
-  const signIn = new URL("/sign-in", request.url);
+  const signIn = siteUrl("/sign-in", request.url);
   signIn.searchParams.set("next", pathname + search);
   return NextResponse.redirect(signIn);
 }
